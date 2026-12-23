@@ -1,7 +1,14 @@
 # Second Opinion
 Explains in plain language what a script, program or zip would do. It works next to your main antivirus and does not replace it.
 
-To install, run `dist/Second Opinion Setup.exe`. To run from source, double-click `Start Second Opinion.bat` (needs Python 3.12 with Pillow, psutil and pystray). If Smart App Control is on in Windows, it can block the installed version because it isn't signed. Use the start file then, and leave Smart App Control on. The AI part needs Ollama with `qwen3.5:9b` (you can pick another model in Settings).
+## Get started
+1. Install [Python 3.12](https://www.python.org/downloads/) for Windows.
+2. In this folder, run `pip install -r requirements.txt`.
+3. Double-click `Start Second Opinion.bat`.
+
+The AI part is optional and needs [Ollama](https://ollama.com) with `qwen3.5:9b` (you can pick another model in Settings).
+
+There is no ready-made installer to download. You can build one (see below), but it isn't signed, so Smart App Control in Windows can block it. Use the start file then, and leave Smart App Control on.
 
 ## What it does
 - **Checks:** quick, deep, online programs, running programs, startup programs, USB drives, folders and files
