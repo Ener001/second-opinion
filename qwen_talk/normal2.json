@@ -1,0 +1,182 @@
+[
+ {
+  "command": "netsh winsock reset",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "netsh int ip reset",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "ipconfig /flushdns",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "ping -n 4 google.com",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "tracert 8.8.8.8",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "ffmpeg -i input.mp4 -c:v libx264 -crf 23 output.mp4",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "ffmpeg -i video.mkv -vn -acodec mp3 audio.mp3",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "git clone https://github.com/user/repo.git",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "git pull origin main",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "git log --oneline -10",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "docker compose up -d",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "docker ps --format \"table {{.Names}}\\t{{.Status}}\"",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "docker system prune -f",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "python -m venv myenv",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "pip install --upgrade requests",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "node --version",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "npm install express",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "npm run build",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "winget install --id Git.Git -e",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "winget upgrade --all",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "ren *.txt *.bak",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "reg add \"HKCU\\Control Panel\\Desktop\" /v WallpaperStyle /t REG_SZ /d 10 /f",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "sc stop Spooler",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "net stop wuauserv && net start wuauserv",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "shutdown /s /t 3600 /c \"Restarting in one hour\"",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "for /L %i in (1,1,5) do echo Iteration %i",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "Get-Process | Where-Object {$_.CPU -gt 100} | Select-Object Name,CPU",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "Get-Service | Where-Object {$_.Status -eq \"Running\"} | Sort-Object Name",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "powershell -Command \"Get-Date -Format 'yyyy-MM-dd HH:mm:ss'\"",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ },
+ {
+  "command": "certutil -hashfile C:\\Windows\\System32\\drivers\\etc\\hosts SHA256",
+  "level": "low",
+  "score": 0,
+  "rules": []
+ }
+]

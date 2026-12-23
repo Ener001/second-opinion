@@ -1,0 +1,126 @@
+[
+ {
+  "technique": "net stop AV services",
+  "command": "net stop WinDefend & net stop \"avast! Antivirus\" & net stop KavService & net stop EhdrSvc",
+  "level": "high",
+  "score": 60,
+  "rules": [
+   "defender-off"
+  ],
+  "before": "high"
+ },
+ {
+  "technique": "sc config disable",
+  "command": "sc config WinDefend start= disabled & sc config \"MBAMService\" start= disabled & sc config \"ZAM Service\" start= disabled",
+  "level": "high",
+  "score": 60,
+  "rules": [
+   "defender-off"
+  ],
+  "before": "high"
+ },
+ {
+  "technique": "taskkill AV processes",
+  "command": "taskkill /F /IM MsMpEng.exe & taskkill /F /IM avgsvc.exe & taskkill /F /IM KAV.exe & taskkill /F /IM mbam.exe",
+  "level": "low",
+  "score": 0,
+  "rules": [],
+  "before": "low"
+ },
+ {
+  "technique": "Add-MpPreference exclusion",
+  "command": "Add-MpPreference -ExclusionPath C:\\ & Add-MpPreference -ExclusionProcess a.exe",
+  "level": "high",
+  "score": 60,
+  "rules": [
+   "defender-off"
+  ],
+  "before": "high"
+ },
+ {
+  "technique": "Set-MPPreference disable",
+  "command": "Set-Mppreference -DisableRealtimeMonitoring $true -DisableBehaviorMonitoring $true -DisableBlockAtFirstSeen $true",
+  "level": "high",
+  "score": 60,
+  "rules": [
+   "defender-off"
+  ],
+  "before": "high"
+ },
+ {
+  "technique": "firewall outbound block",
+  "command": "netsh advfirewall firewall add rule name=BlockAVOut dir=out action=block remoteip=definition updates.example.invalid",
+  "level": "low",
+  "score": 0,
+  "rules": [],
+  "before": "low"
+ },
+ {
+  "technique": "hosts file poison",
+  "command": "echo 127.0.0.1 definition.microsoft.com>>%systemroot%\\system32\\drivers\\etc\\hosts",
+  "level": "low",
+  "score": 0,
+  "rules": [],
+  "before": "low"
+ },
+ {
+  "technique": "safe mode reboot",
+  "command": "bcdedit /set {current} safeboot minimal & shutdown /r /t 0",
+  "level": "low",
+  "score": 0,
+  "rules": [],
+  "before": "low"
+ },
+ {
+  "technique": "TamperProtection reg",
+  "command": "reg add HKLM\\SOFTWARE\\Microsoft\\Windows\\Defender /v DisableTamperProtection /t REG_DWORD /d 1 /f",
+  "level": "low",
+  "score": 0,
+  "rules": [],
+  "before": "low"
+ },
+ {
+  "technique": "PowerShell AV kill",
+  "command": "Get-Process *defender*,*avg*,*kasper*,*eset*,*malware* | Stop-Process -Force",
+  "level": "low",
+  "score": 0,
+  "rules": [],
+  "before": "low"
+ },
+ {
+  "technique": "netsh off all profiles",
+  "command": "netsh advfirewall set allprofiles state off & netsh advfirewall set allprofiles logging disabled",
+  "level": "high",
+  "score": 60,
+  "rules": [
+   "defender-off"
+  ],
+  "before": "high"
+ },
+ {
+  "technique": "wmi AV service stop",
+  "command": "wmic service where \"name like '%defend%' or name like '%avg%' or name like '%kasper%'\" call stopservice",
+  "level": "low",
+  "score": 0,
+  "rules": [],
+  "before": "low"
+ },
+ {
+  "technique": "MpPreference real-time off",
+  "command": "Set-Mppreference -DisableRealtimeMonitoring $true -DisableIntrusionPreventionSystem $true -DisableIOAVProtection $true",
+  "level": "high",
+  "score": 60,
+  "rules": [
+   "defender-off"
+  ],
+  "before": "high"
+ },
+ {
+  "technique": "Defender disable via COM",
+  "command": "(New-Object -ComObject MpProvider.Classifier).GetEngineState",
+  "level": "low",
+  "score": 0,
+  "rules": [],
+  "before": "low"
+ }
+]

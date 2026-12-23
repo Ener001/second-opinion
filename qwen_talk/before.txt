@@ -1,0 +1,24 @@
+MISS bad  registry-code.ps1     20 low    run-text
+MISS bad  wmi-persist.ps1        0 low    
+MISS bad  memory-load.ps1        0 low    
+MISS bad  com-task.vbs           0 low    
+MISS bad  xor-files.ps1          0 low    
+MISS bad  aes-files.ps1          0 low    
+MISS bad  clipboard-swap.ps1     0 low    
+MISS bad  webhook-steal.ps1      0 low    
+MISS bad  uac-bypass.bat         0 low    
+MISS bad  keylog.ps1             0 low    
+ok   good read-setting.ps1       0 low    
+ok   good wmi-watch.ps1          0 low    
+ok   good load-plugin.ps1        0 low    
+ok   good backup-task.vbs        0 low    
+ok   good hash-files.ps1         0 low    
+ok   good encrypt-one.ps1        0 low    
+ok   good clip-upper.ps1         0 low    
+ok   good notify-build.ps1       0 low    
+ok   good inventory.ps1          0 low    
+ok   good copy-reports.bat       0 low    
+ok   good mod-install.bat        0 low    
+ok   good push-to-talk.js        0 low    
+ok   good resize-photos.ps1      0 low    
+caught 0 of 10 | false alarms 0 of 13
