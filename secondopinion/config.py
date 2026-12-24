@@ -3,7 +3,7 @@ import json, os, threading, time
 from . import store
 
 DEFAULTS = {
-    "guard": False, "startup_guard": False, "ransom_guard": False, "camera_guard": False, "usb_guard": False, "usb_lock": False, "security_guard": False, "wall_guard": False, "castle": False, "copy_guard": False, "net_guard": False, "first_wall": True, "copy_fine": [], "self_protect": False, "folders": [], "skip": [], "auto_lock": False,
+    "guard": False, "startup_guard": False, "ransom_guard": False, "camera_guard": False, "usb_guard": False, "usb_lock": False, "security_guard": False, "wall_guard": False, "castle": False, "practice": 0.0, "practice_told": False, "spare_copies": True, "copy_guard": False, "net_guard": False, "first_wall": True, "copy_fine": [], "self_protect": False, "folders": [], "skip": [], "auto_lock": False,
     "sensitivity": "balanced", "daily": False, "daily_hour": 18, "last_daily": "",
     "ai": True, "model": "qwen3.5:9b", "popups": True, "sound": True, "quiet_fullscreen": True,
     "history": True, "tray": True, "tray_told": False, "theme": "Auto", "motion": True, "vt_told": False,

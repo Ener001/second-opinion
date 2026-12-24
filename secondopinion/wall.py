@@ -108,15 +108,21 @@ class Wall:
         self.fine, self.allowed = {}, set()
         self.guests = {}      # process number -> (start time, until): programs the user let in, whose own helpers may follow them for a while
         self.slots, self.busy = threading.Semaphore(8), {}      # busy: programs paused for a check right now
+        self.practice, self.noted = lambda: None, None      # the practice week: the castle's opinion without stopping anyone
+        self.visitors, self.told, self.spots = {}, set(), threading.Semaphore(3)      # its own line, so it never holds up the real wall
 
     def run(self, stop, interval=.25):
         import psutil
         # in castle mode programs that started before us are looked at too
         known = set() if self.castle() else set(psutil.pids())
-        while not stop.wait(.03 if self.castle() else interval):
+        if self.practice():
+            threading.Thread(target=lambda: [self.rehearse(pid) for pid in sorted(known) if not stop.is_set()], daemon=True).start()
+        while not stop.wait(.03 if self.castle() or self.practice() else interval):
             now = set(psutil.pids())
             for pid in now - known:
                 threading.Thread(target=self.look, args=(pid,), daemon=True).start()
+                if self.practice():
+                    threading.Thread(target=self.rehearse, args=(pid,), daemon=True).start()
             known = now
 
     def _key(self, exe, args):
@@ -132,11 +138,38 @@ class Wall:
         home = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
         return me and args[1:3] == ["-m", "secondopinion"] and os.path.normcase(os.path.realpath(cwd or ".")) == os.path.normcase(home)
 
-    def _guest(self, p):
+    def rehearse(self, pid):
+        """Would the castle have asked about this program? It is never paused for this."""
+        import psutil
+        try:
+            if pid in (0, 4, os.getpid(), os.getppid()) or not (castle := self.practice()):
+                return
+            p = psutil.Process(pid)
+            exe, born = p.exe(), p.create_time()
+            try:
+                args, cwd = p.cmdline(), p.cwd()
+            except psutil.AccessDenied:
+                args, cwd = [exe], ""
+            if not exe or not os.path.isfile(exe) or self._ours(exe, args, cwd) or self._guest(p, self.visitors):
+                return
+            with self.spots:
+                r = judge(exe, args, self.check, self.limits(), castle, cwd)
+                if not r or not r.stranger:
+                    return
+                self.visitors[pid] = (born, time.time() + 600)      # its helpers would have been let in with it
+                said = (r.sha256, r.path, command(args[1:]))
+                if said not in self.told:      # the castle remembers an answer, so this is asked once
+                    self.told.add(said)
+                    self.noted(r)
+        except (psutil.Error, OSError, ValueError):
+            pass
+
+    def _guest(self, p, guests=None):
         """True when a program the user let in started this one, in the last ten minutes."""
+        guests = self.guests if guests is None else guests
         try:
             for a in p.parents()[:4]:
-                g = self.guests.get(a.pid)
+                g = guests.get(a.pid)
                 if g and g[0] == a.create_time() and time.time() < g[1]:
                     return True
         except Exception:

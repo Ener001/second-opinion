@@ -1,7 +1,7 @@
 """Runs scans and guards in the background and reports through an event queue. No window code here."""
 import collections, itertools, os, queue, re, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
-from . import castle, clipguard, config, extras, firstwall, netguard, paste, scanner, store, swarm, system, wall, watcher
+from . import castle, clipguard, config, extras, firstwall, netguard, paste, scanner, shelter, signer, store, swarm, system, wall, watcher
 
 RISKY = ("medium", "high")
 
@@ -29,6 +29,10 @@ class Engine:
         self.wall = wall.Wall(lambda p: self.check(p, ai=False), lambda: config.LIMITS[self.cfg["sensitivity"]], self._held, castle=lambda: self.castle if self.cfg["castle"] and self.castle.ready else None)
         self.held_lock = threading.Lock()
         self.held = []      # programs that wait for the user
+        self.spares, self.attack, self.mine, self.last_attack = shelter.Spares(), None, {}, 0      # mine: programs the user said were their own work, until when
+        self.rehearsal = castle.Rehearsal()
+        self.ended, self.approved, self.signed, self.may_pause, self.spared = 0, [], {}, lambda pid: True, []      # tests only let us pause programs they started
+        self.wall.practice, self.wall.noted = lambda: self.castle if self.cfg["practice"] and not self.cfg["castle"] and self.castle.ready else None, self.rehearsal.note
         # new files wait in order of danger, and the slow AI has its own line so it can never hold up the fixed rules
         self.waiting, self.for_ai, self.order = queue.PriorityQueue(), queue.Queue(200), itertools.count()
         self.lines, self.lines_lock = collections.Counter(), threading.Lock()
@@ -153,7 +157,7 @@ class Engine:
         if self.cfg["wall_guard"]:
             self.wall_stop = threading.Event()
             threading.Thread(target=self.wall.run, args=(self.wall_stop,), daemon=True).start()
-            if self.cfg["castle"] and self.castle.ready:
+            if (self.cfg["castle"] or self.cfg["practice"]) and self.castle.ready:
                 threading.Thread(target=self._watch_list, args=(self.wall_stop,), daemon=True).start()
         if self.cfg["copy_guard"]:
             self.copy_stop = threading.Event()
@@ -178,6 +182,9 @@ class Engine:
         if self.cfg["ransom_guard"]:
             self.ransom_stop = threading.Event()
             threading.Thread(target=self._watch_documents, args=(self.ransom_stop,), daemon=True).start()
+            threading.Thread(target=self._know_programs, args=(self.ransom_stop,), daemon=True).start()
+            if self.cfg["spare_copies"]:
+                threading.Thread(target=self._keep_spares, args=(self.ransom_stop,), daemon=True).start()
         if self.cfg["camera_guard"]:
             self.camera_stop = threading.Event()
             threading.Thread(target=self._watch_camera, args=(self.camera_stop,), daemon=True).start()
@@ -199,15 +206,17 @@ class Engine:
         config.log(self.cfg, "wall", name=r.name, path=r.path, paused=held.paused)
         self.events.put(("held", held))
 
-    def make_castle(self):
-        """Counts who already lives here, then closes the gate."""
+    def make_castle(self, practice=False):
+        """Counts who already lives here, then closes the gate, or starts a practice week."""
         def work():
             try:
                 new = castle.Castle()
                 new.files, new.publishers = {}, {}
                 refused = castle.census(new, lambda p: self.check(p, ai=False), lambda done, total: done % 10 and done != total or self.events.put(("census", (done, total))))
                 self.castle = new
-                self.events.put(("castle", refused))
+                if practice:
+                    self.rehearsal.clear()
+                self.events.put(("castle", (refused, practice)))
             except Exception as e:      # an open gate must never look closed
                 self.events.put(("castle-failed", str(e)))
         threading.Thread(target=work, daemon=True).start()
@@ -259,6 +268,9 @@ class Engine:
         """Quitting must not let a paused program continue."""
         for h in list(self.held):
             self.answer(h, False)
+        if self.attack:
+            for h in self.attack["held"]:
+                h.stop()
         for p in list(self.wall.busy.values()):      # a check that never finishes must not leave a program frozen
             wall.Held(p, None, True).resume()
 
@@ -297,19 +309,178 @@ class Engine:
                 if remaining <= 0 or (was_on and quick() is False):
                     break
 
-    def _watch_documents(self, stop, folders=None, interval=5):
-        watch, took = extras.RansomWatch(folders or extras.personal_folders()), 0
-        while not stop.wait(max(interval, took * 10)):      # stay under roughly a tenth of one processor core
-            start = time.time()
+    def _watch_documents(self, stop, folders=None):
+        shelter.Stopper(folders or extras.personal_folders(), self._attacked).run(stop)
+
+    def _signed(self, exe, ask=True):
+        """True or False, or None when it has not been looked up yet."""
+        st = os.stat(exe)
+        key = os.path.normcase(exe), st.st_size, st.st_mtime_ns
+        if key not in self.signed and ask:
+            self.signed[key] = scanner.signature(exe)[0] == "Valid"
+        return self.signed.get(key)
+
+    def _know_programs(self, stop):
+        """Looks up signatures ahead of time, so a normal program never has to be paused just to find out who made it."""
+        import psutil
+        while not stop.is_set():
+            for exe in {p.info["exe"] for p in psutil.process_iter(["exe"])} - {None, ""}:
+                try:
+                    if not wall.protected(exe) and self._signed(exe, False) is None:
+                        self._signed(exe)
+                except OSError:
+                    pass
+                if stop.is_set():
+                    return
+            stop.wait(15)
+
+    def _attacked(self, files, keys):
+        """Many documents were just scrambled. Unknown programs that did the writing are paused first and looked at after that."""
+        import psutil
+        self.last_attack = now = time.time()
+        if now - self.ended < 3:
+            return      # still counting damage by the program that was just closed
+        family = {s.process.pid for s in signer._all if s.process}      # our own signature helpers must never be paused
+        rows, held, others = [], [], []
+        with self.held_lock:
+            waiting = {h.process.pid for h in self.attack["held"]} if self.attack else set()
+        if any(pid in waiting for (pid, _), _ in keys):
+            keys = []      # damage from just before we paused it; don't blame the next in line
+        for (pid, created), fit in keys:
             try:
-                files = watch.step()
-            except OSError:
-                files = []
-            took = time.time() - start
-            if files:
-                config.count(found=1)
-                config.log(self.cfg, "alarm", files=files[:50], count=len(files))
-                self.events.put(("ransom", files))
+                p = psutil.Process(pid)
+                if pid in family or abs(p.create_time() - (created / 1e7 - 11644473600)) > 1:
+                    continue      # or another program got this number in the meantime
+                exe = p.exe()
+                base = re.sub(r"[\d.]+$", "", os.path.splitext(os.path.basename(exe))[0].lower())
+                runs_code = base in castle.RUNNERS or base in wall.HOSTS and base not in shelter.QUIET
+                if rows and (fit > rows[0][4] or len(rows) == 3):      # best fits come first; weaker ones only count when nobody else fits
+                    break
+                if not runs_code and (self._signed(exe, False) or castle.walled(exe)):      # every millisecond is another lost file, so the quick question goes first
+                    others.append(os.path.basename(exe))
+                    continue
+                try:
+                    line = wall.command(p.cmdline())
+                except psutil.AccessDenied:
+                    line = exe
+                if self.mine.get((exe, line), 0) > now:
+                    return      # the user said this is their own work
+                rows.append((p, exe, line, runs_code, fit))
+            except (psutil.Error, OSError):
+                continue
+        for p, exe, line, runs_code, _ in rows:
+            if not self.may_pause(p.pid):
+                self.spared.append(os.path.basename(exe))
+                continue
+            keep = paused = False
+            try:
+                try:
+                    p.suspend()
+                    paused = True
+                    self.wall.busy[p.pid] = p      # quitting lets go of it
+                except psutil.AccessDenied:
+                    pass
+                if not runs_code and self._signed(exe):
+                    others.append(os.path.basename(exe))
+                    continue
+                h = wall.Held(p, scanner.Report(os.path.basename(exe), "", "program", path=exe, note=line[:300]), paused)
+                h.key = exe, line
+                held.append(h)
+                keep = True
+            except (psutil.Error, OSError):
+                continue
+            finally:
+                self.wall.busy.pop(p.pid, None)
+                if paused and not keep:
+                    try:
+                        p.resume()
+                    except psutil.Error:
+                        pass
+        if not held and any(p.is_running() for p, until in self.approved if until > now):
+            return      # the user's own work is still busy and nobody else fits
+        with self.held_lock:
+            a = self.attack
+            if a is None:
+                a = self.attack = {"files": [], "held": [], "others": []}
+            a["files"] += [f for f in files if f not in a["files"]]
+            a["held"] += held
+            a["others"] = list(dict.fromkeys(a["others"] + others))[:5]
+        config.count(found=1)
+        config.log(self.cfg, "alarm", files=files[:50], count=len(files), paused=[h.report.name for h in held if h.paused])
+        self.events.put(("ransom", a))
+
+    def end_attack(self, mine):
+        """mine: the user did this. Otherwise the paused programs are closed. Returns False when one could not be closed."""
+        with self.held_lock:
+            a, self.attack = self.attack, None
+            self.ended = time.time() if a and a["held"] else self.ended
+        ok = True
+        for h in a["held"] if a else ():
+            if mine:
+                self.mine[h.key] = time.time() + 600
+                self.approved.append((h.process, time.time() + 600))
+                h.resume()
+            else:
+                ok = h.stop() and ok
+        if a:
+            config.log(self.cfg, "alarm-answer", mine=mine, name=", ".join(h.report.name for h in a["held"]))
+        return ok
+
+    def _keep_spares(self, stop, folders=None, interval=120):
+        folders = folders or extras.personal_folders()
+        try:
+            self.spares.open()
+        except OSError:
+            pass
+        look, turn = shelter.Stopper(folders, None).look, 0
+        while True:
+            found = []
+            for p in look().values():
+                try:
+                    st = os.stat(p)
+                    if self.spares.wants(p, st) and not config.is_skipped(p, self.cfg):
+                        found.append((st.st_mtime_ns, p))
+                except OSError:
+                    pass
+            many = turn and len(found) > 200      # a flood of new files must not push out the good copies
+            for _, p in sorted(found, reverse=True):
+                if stop.is_set():
+                    break
+                if time.time() - self.last_attack < 600:
+                    break
+                try:
+                    self.spares.add(p, not many)
+                except OSError:
+                    pass
+                time.sleep(.01)
+            if turn % 30 == 0 and time.time() - self.last_attack > 600:
+                try:
+                    self.spares.tidy()
+                except OSError:
+                    pass
+            turn += 1
+            if stop.wait(interval):
+                self.spares.close()
+                return
+
+    def put_back(self, copies):
+        """Returns ([restored names], [problems])."""
+        done, bad = [], []
+        for m in copies:
+            try:
+                self.spares.put_back(m, extras.personal_folders())
+                done.append(os.path.basename(m["path"]))
+            except (OSError, ValueError) as e:
+                bad.append(f"{os.path.basename(m['path'])}: {e}")
+        config.log(self.cfg, "put-back", count=len(done))
+        return done, bad
+
+    def shred(self, path):
+        """Spare copies of a shredded file have to go too."""
+        self.spares.open()
+        sha = castle.sha256(path)
+        extras.shred(path)
+        self.spares.forget(os.path.abspath(path), sha)
 
     def _watch_camera(self, stop, interval=3):
         def active():
@@ -433,6 +604,10 @@ class Engine:
         if self.cfg["daily"] and now.tm_hour >= self.cfg["daily_hour"] and self.cfg["last_daily"] != today and self.start("quick"):
             self.cfg["last_daily"] = today
             config.save(self.cfg)
+        if self.cfg["practice"] and not self.cfg["castle"] and not self.cfg["practice_told"] and time.time() - self.cfg["practice"] >= castle.WEEK:
+            self.cfg["practice_told"] = True
+            config.save(self.cfg)
+            self.events.put(("practice-done", None))
 
     def review_paste(self, r):
         def go():

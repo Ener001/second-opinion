@@ -69,9 +69,6 @@ def look(r, ext, data):
             r.add("paste-trap", 60, "Is a web page that tries to make you paste a command into Windows")
     elif ext == ".chm":
         r.add("help-file", 25, D[15])
-    elif ext in (".rar", ".7z"):
-        r.kind = "archive"
-        r.add("closed-archive", 10, D[16])
     elif ext == ".msi":
         r.kind, r.text = "program", ""      # signature is checked like any program
         _rules(r, strings(data))

@@ -6,7 +6,6 @@ OFFICE = (b"PK\x03\x04", b"\xd0\xcf\x11\xe0")      # password-protected Office f
 MAGIC = {".pdf": (b"%PDF",), ".jpg": (b"\xff\xd8",), ".jpeg": (b"\xff\xd8",), ".png": (b"\x89PNG",), ".docx": OFFICE, ".xlsx": OFFICE,
          ".pptx": OFFICE, ".doc": OFFICE, ".xls": OFFICE, ".ppt": OFFICE, ".zip": (b"PK",)}
 CLOUD_ONLY = 0x400000 | 0x40000 | 0x1000      # reading these would download them from OneDrive
-MAX_FILES = 40000
 
 
 def cloud_only(st):
@@ -24,64 +23,6 @@ def personal_folders():
             except OSError:
                 pass
     return [f for f in dict.fromkeys(out) if os.path.isdir(f)]
-
-
-class RansomWatch:
-    """Notices many documents being scrambled or renamed within a minute. Only looks, never writes."""
-    def __init__(self, folders, need=5, window=60):
-        self.folders, self.need, self.window = folders, need, window
-        self.hits = collections.deque()
-        self.seen = self.look()
-
-    def look(self):
-        docs, names, n = {}, collections.defaultdict(set), 0
-        for folder in self.folders:
-            for here, dirs, files in os.walk(folder):
-                dirs[:] = [d for d in dirs if d not in ("node_modules", ".git", "venv", ".venv", "site-packages")]
-                try:
-                    entries = [e for e in os.scandir(here) if e.is_file(follow_symlinks=False)]
-                except OSError:
-                    continue
-                for e in entries:
-                    names[here].add(e.name)
-                    if os.path.splitext(e.name)[1].lower() in MAGIC and n < MAX_FILES:
-                        try:
-                            st = e.stat()
-                        except OSError:
-                            continue
-                        n += 1
-                        docs[e.path] = (st.st_size, st.st_mtime_ns, cloud_only(st))
-        return docs, names
-
-    @staticmethod
-    def scrambled(path):
-        try:
-            with open(path, "rb") as f:
-                head = f.read(8)
-        except OSError:
-            return False
-        return bool(head) and not head.startswith(MAGIC[os.path.splitext(path)[1].lower()])
-
-    def step(self):
-        """Returns the affected files when the alarm should go off, otherwise an empty list."""
-        (old, old_names), (new, names) = self.seen, self.look()
-        self.seen = (new, names)
-        now = time.time()
-        for p, sig in new.items():
-            if p in old and old[p][:2] != sig[:2] and not sig[2] and self.scrambled(p):
-                self.hits.append((now, p))
-        for p in old.keys() - new.keys():
-            here, name = os.path.split(p)
-            added = names.get(here, set()) - old_names.get(here, set())
-            if any(a.startswith((name + ".", os.path.splitext(name)[0] + ".")) and os.path.splitext(a)[1].lower() not in MAGIC for a in added):
-                self.hits.append((now, p))
-        while self.hits and now - self.hits[0][0] > self.window:
-            self.hits.popleft()
-        files = list(dict.fromkeys(p for _, p in self.hits))
-        if len(files) >= self.need:
-            self.hits.clear()
-            return files
-        return []
 
 
 # ---- camera and microphone

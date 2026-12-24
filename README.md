@@ -14,13 +14,15 @@ There is no ready-made installer to download. You can build one (see below), but
 - **Checks:** quick, deep, online programs, running programs, startup programs, USB drives, folders and files
 - **Before you paste:** checks a command from a website or chat before you paste it into Windows
 - **Guards:** new files in chosen folders, and new programs that start with Windows (also when the window is closed, until you quit from the icon next to the clock)
-- **Alarms:** many documents being scrambled at once (ransomware), and camera or microphone turning on
+- **Ransomware stopper:** notices documents being scrambled, pauses the unknown program that fits best, and keeps spare copies of recent documents
+- **Alarm:** camera or microphone turning on
 - **Tools:** who's online and remote access, camera and microphone history, file shredder, junk finder
 - **AI experts:** two local AI reviewers, plus questions about any result
 - **X-ray:** build date, abilities, packed parts, web addresses and decoded text inside a file
 - **USB guard:** checks new drives and disk images, and warns about new keyboards
 - **Second wall:** your main antivirus checks first, then Second Opinion pauses and checks unknown programs as they start
-- **Castle mode:** only programs you know get in; every new program or script waits until you let it in, whatever its name
+- **Castle mode:** only programs you know get in; every new program or script waits until you let it in, whatever its name. A practice week shows who would have to ask before you turn it on
+- **Archives:** looks inside .zip, .7z and .rar without unpacking them to your disk
 - **Web protector:** a Chrome and Edge add-on that blocks known scam sites and warns about lookalike addresses
 - **Copy guard:** warns when a dangerous command is copied, before you paste it
 - **Internet page:** shows which programs are online, blocks them with the Windows firewall, and has an emergency stop
@@ -35,13 +37,13 @@ See [what it detects and what it can't](WHAT_IT_DETECTS.md).
 ## How it decides
 Fixed local checks set a minimum risk. Both AI reviewers must agree to raise it, by one level at most. They can never lower it.
 Trusting a publisher hides mild warnings on programs with its valid signature. Dangerous files and suspicious startup commands always show.
-Files are never run or uploaded. Settings, history and locked files are kept in `.secondopinion` in your user folder.
+Files are never run or uploaded. Settings, history, locked files and spare copies are kept in `.secondopinion` in your user folder.
 
 ## Limits
 - The second wall works without a Windows driver, so a program can run for a moment before it is paused. That can be enough for fast malware.
 - The web protector only works in browsers where you add it, and new scam sites can be missing from its list.
 - Blocking programs uses the Windows firewall, which may not work when your antivirus has its own firewall.
-- The ransomware alarm warns after the first files change; it can't stop the attack.
+- The ransomware stopper acts after the first files are damaged (up to 12 of 60 in our own tests) and never pauses signed or installed programs. Spare copies are not a full backup.
 - It has no virus list of its own (it asks your main antivirus) and has not been tested on real malware.
 - Programs (.exe) are judged from extracted evidence. Malware signed with a stolen certificate can be missed.
 
@@ -52,7 +54,7 @@ Files are never run or uploaded. Settings, history and locked files are kept in 
     python -m secondopinion list
     python -m secondopinion restore ID
 
-Tests: `python -m unittest tests/test_all.py tests/test_engine.py tests/test_extras.py tests/test_desktop.py`, `python tests/gaps.py`, `python tests/ai_reviewers.py`, `python -m tests.live_swarm`, `python tests/false_alarms.py`
+Tests: `python -m unittest tests/test_all.py tests/test_engine.py tests/test_extras.py tests/test_desktop.py`, `python tests/test_shelter.py`, `python tests/test_archives.py`, `python tests/test_practice.py`, `python tests/gaps.py`, `python tests/ai_reviewers.py`, `python -m tests.live_swarm`, `python tests/false_alarms.py`
 
 Build the installer: `python packaging/build.py C:\short\folder` (needs PyInstaller).
 

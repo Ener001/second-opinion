@@ -1,5 +1,5 @@
 """The Second Opinion window: Home, Check, Results, Locked away, History and Settings."""
-import ctypes, os, shutil, subprocess, threading, time, tkinter as tk, webbrowser, winsound
+import ctypes, math, os, shutil, subprocess, threading, time, tkinter as tk, webbrowser, winsound
 from concurrent.futures import ThreadPoolExecutor
 from tkinter import filedialog, messagebox, ttk
 from PIL import ImageTk
@@ -10,7 +10,7 @@ from .widgets import C, Button, Card, Choice, Hero, Scroller, Toggle, icon, px, 
 
 G = dict(home="\ue80f", scan="\ue721", results="\ue9d5", lock="\ue72e", history="\ue81c", settings="\ue713", shield="\uea18", power="\ue7e8",
          ai="\ue99a", check="\ue73e", warn="\ue7ba", file="\ue8a5", folder="\ue8b7", usb="\ue88e", run="\ue950", quick="\ue945",
-         tools="\uec7a", deep="\ue9f5", online="\ue774", camera="\ue722", shred="\ue74d", junk="\ueda2", ransom="\ue8d7", back="\ue72b", detect="\ue946", paste="\ue77f", no="\ue711", usb2="\ue88e", web="\ue774", castle="\uea18", panic="\ue83d")
+         tools="\uec7a", spare="\ue81c", deep="\ue9f5", online="\ue774", camera="\ue722", shred="\ue74d", junk="\ueda2", ransom="\ue8d7", back="\ue72b", detect="\ue946", paste="\ue77f", no="\ue711", usb2="\ue88e", web="\ue774", castle="\uea18", panic="\ue83d")
 WORDS = {   # short label, headline, advice, colour
     "high": ("Dangerous", "This file looks dangerous", "Don't open it. Lock it away unless you are certain what it is.", "bad"),
     "medium": ("Be careful", "Be careful with this file", "Only open it if you know who made it and were expecting it.", "warn"),
@@ -56,8 +56,8 @@ def web_folder():
     return folder
 
 
-def plural(n, word):
-    return f"{n:,} {word}{'' if n == 1 else 's'}"
+def plural(n, word, many=""):
+    return f"{n:,} {word if n == 1 else many or word + 's'}"
 
 
 class App:
@@ -265,12 +265,12 @@ class App:
             elif self.cfg["guard"]:
                 look = ("Guard is on, all quiet", "New files are checked, even when this window is closed." if self.tray and self.cfg["tray"] else "New files are checked while this window is open or minimized.", "good", G["check"])
             else:
-                look = ("Protection is off", "One click turns on every guard.", "accent", G["shield"])
+                look = ("Protection is off", "One click turns on every guard and starts spare copies of your documents.", "accent", G["shield"])
             self.hero.show(look[0], look[1], C[look[2]], look[3], "Review now" if risks else "Run quick check" if self.cfg["guard"] else "Turn on protection", "Check a file")
         folders = len(self.e.folders())
         for key, note in {"guard": f"Watching {plural(folders, 'folder')}" if self.cfg["guard"] else "Off",
                           "startup_guard": "Watching what starts with Windows" if self.cfg["startup_guard"] else "Off",
-                          "ransom_guard": "Watching your documents and pictures" if self.cfg["ransom_guard"] else "Off",
+                          "ransom_guard": "Off" if not self.cfg["ransom_guard"] else f"Watching, with {plural(self.e.spares.count(), 'spare copy', 'spare copies')}" if self.cfg["spare_copies"] else "Watching your documents and pictures",
                           "camera_guard": "Tells you when they turn on" if self.cfg["camera_guard"] else "Off",
                           "usb_guard": "Watching for new drives and keyboards" if self.cfg["usb_guard"] else "Off",
                           "ai": ai_text if self.cfg["ai"] else "Off, basic checks only"}.items():
@@ -584,7 +584,9 @@ class App:
                 t.insert("", "end", values=(f"{h['title']}: {plural(h['checked'], 'file')} checked" + (", stopped early" if h["cancelled"] else ""),
                                             plural(h["found"], "warning") if h["found"] else "No warnings", when))
             elif h["kind"] == "alarm":
-                t.insert("", "end", values=(f"Ransomware alarm: {plural(h['count'], 'file')} changed", "Alarm", when), tags=("high",))
+                t.insert("", "end", values=(f"Ransomware alarm: {plural(h['count'], 'file')} changed", "Paused " + h["paused"][0] if h.get("paused") else "Alarm", when), tags=("high",))
+            elif h["kind"] in ("alarm-answer", "put-back"):
+                t.insert("", "end", values=(f"You decided about {h['name'] or 'the ransomware alarm'}", "It was you" if h["mine"] else "Closed", when) if h["kind"] == "alarm-answer" else (f"{plural(h['count'], 'document')} put back from spare copies", "Done", when), tags=("low",))
             elif h["kind"] in ("flood", "keyboard", "usbworm", "security", "restarted"):
                 what = {"flood": "Many files were created at once", "keyboard": "A new keyboard was connected", "usbworm": "A drive had folders replaced by shortcuts",
                         "security": f"{h.get('name', 'Your antivirus')} was switched off", "restarted": "Second Opinion was closed and started again"}[h["kind"]]
@@ -701,11 +703,12 @@ class App:
                 ("online", "Who's online", "See which programs use the internet, and whether someone could control your PC from outside.", "online"),
                 ("camera", "Camera and microphone", "See which apps used them and when.", "camera"),
                 ("shred", "File shredder", "Delete private files so they are much harder to recover.", "shred"),
+                ("spare", "Spare copies", "Get back documents that were ruined, changed or deleted.", "spare"),
                 ("junk", "Junk finder", "See what takes up space, with real numbers and no scare tactics.", "junk")]):
-            grid.columnconfigure(n % 2, weight=1, uniform="g")
-            grid.rowconfigure(n // 2, weight=1, uniform="r")
+            grid.columnconfigure(n % 3, weight=1, uniform="g")
+            grid.rowconfigure(n // 3, weight=1, uniform="r")
             c = Card(grid)
-            c.grid(row=n // 2, column=n % 2, sticky="nsew", padx=px(6), pady=px(6))
+            c.grid(row=n // 3, column=n % 3, sticky="nsew", padx=px(6), pady=px(6))
             icon(c, G[g], 26).pack(anchor="w", padx=px(22), pady=(px(22), px(10)))
             text(c, name, 14, bold=True).pack(anchor="w", padx=px(22))
             text(c, note, 10, C["muted"], wrap=True).pack(fill="x", padx=px(22), pady=(px(3), 0))
@@ -761,7 +764,7 @@ class App:
             t.insert("", "end", values=(os.path.basename(app), d, "In use now" if on else ago(last).capitalize()), tags=("on",) if on else ())
 
     def page_tools_shred(self):
-        self.tool("File shredder", "Overwrites files with random data before deleting them.")
+        self.tool("File shredder", "Overwrites files with random data before deleting them. Their spare copies are deleted too.")
         c = Card(self.area)
         c.pack(fill="x", pady=(px(14), 0))
         text(c, "This can't be undone", 13, C["warn"], True).pack(anchor="w", padx=px(20), pady=(px(18), 0))
@@ -781,7 +784,7 @@ class App:
             failed = []
             for f in files:
                 try:
-                    extras.shred(f)
+                    self.e.shred(f)
                 except (OSError, ValueError) as e:
                     failed.append(f"{os.path.basename(f)}: {e}")
             self.e.events.put(("shredded", (len(files) - len(failed), failed)))
@@ -811,21 +814,111 @@ class App:
             text(f, name, 10, C["muted"]).pack(side="left")
         Button(c, "Open Windows cleanup", lambda: os.startfile("ms-settings:storagesense"), "main").pack(anchor="w", padx=px(20), pady=(px(14), px(20)))
 
-    def alarm(self, files):
-        """Shown even when pop-ups are off: every second counts."""
-        w = tk.Toplevel(self.root, bg=C["card"], highlightthickness=3, highlightbackground=C["bad"])
-        w.title("Ransomware alarm")
-        w.attributes("-topmost", True)
-        text(w, "Your files may be under attack", 18, C["bad"], True).pack(anchor="w", padx=px(24), pady=(px(20), px(4)))
-        text(w, f"{plural(len(files), 'document')} changed in a suspicious way within a minute.\n\n"
-                "1.  Turn off Wi-Fi or unplug the network cable now.\n2.  If files keep changing, hold the power button to shut down.\n"
-                "3.  Unplug backup drives and don't pay anyone.\n\nIf you just converted or encrypted files yourself, this is a false alarm.", 11).pack(anchor="w", padx=px(24))
-        text(w, "\n".join(os.path.basename(f)[:60] for f in files[:5]), 9, C["muted"]).pack(anchor="w", padx=px(24), pady=px(10))
-        Button(w, "I understand", w.destroy, "danger").pack(anchor="w", padx=px(24), pady=(0, px(20)))
-        w.update_idletasks()
-        w.geometry(f"+{(w.winfo_screenwidth() - w.winfo_reqwidth()) // 2}+{(w.winfo_screenheight() - w.winfo_reqheight()) // 3}")
-        winsound.MessageBeep(winsound.MB_ICONHAND)
-        self.alarm_window = w
+    # ---- spare copies
+    def page_tools_spare(self):
+        self.tool("Spare copies", "Copies of your recent documents, for when ransomware or a mistake ruins the originals.")
+        sp = self.e.spares
+        try:
+            sp.open()
+        except OSError:
+            pass
+        on = self.cfg["ransom_guard"] and self.cfg["spare_copies"]
+        row = tk.Frame(self.area, bg=C["bg"])
+        row.pack(side="bottom", fill="x", pady=(px(12), 0))
+        c = Card(self.area)
+        c.pack(fill="x", pady=(px(12), 0))
+        with sp.lock:
+            rows = [(m, sp.state(m)) for v in sp.items.values() for m in v]
+            size, full = sp.total, sp.full
+        text(c, f"{plural(sp.count(), 'document')} copied" if rows else "No copies yet" if on else "Spare copies are off", 14, C["good"] if rows else C["ink"], True).pack(anchor="w", padx=px(18), pady=(px(12), 0))
+        note = f"{size / (1 << 20):,.0f} MB used, at most 1 GB. " + ("There is no room for more right now. " if full else "")
+        text(c, (note if rows else "" if on else "Turn on the ransomware alarm to start. ") + "Other programs can't change these copies while Second Opinion runs. They are not a full backup: malware that closes Second Opinion first can reach them.", 10, C["muted"], wrap=True).pack(fill="x", padx=px(18), pady=(px(2), px(12)))
+        card = Card(self.area)
+        card.pack(fill="both", expand=True, pady=(px(12), 0))
+        rows.sort(key=lambda x: ({"missing": 0, "changed": 1, "same": 2}[x[1]], -x[0]["time"]))
+        if not rows:
+            text(card, "Copies appear here a few minutes after you turn it on" if not on else "Making the first copies...", 12, C["muted"], True).place(relx=.5, rely=.45, anchor="center")
+        else:
+            t = self.table(card, [("doc", "Document", 250), ("where", "Folder", 220), ("state", "The original", 130), ("when", "Copied", 130)])
+            t.configure(selectmode="extended")
+            t.tag_configure("missing", foreground=C["warn"])
+            for i, (m, state) in enumerate(rows[:3000]):
+                t.insert("", "end", iid=str(i), values=(os.path.basename(m["path"]), os.path.basename(os.path.dirname(m["path"])), {"same": "Unchanged", "changed": "Changed since", "missing": "Gone"}[state], ago(m["time"]).capitalize()), tags=(state,))
+            Button(row, "Put selected back", lambda: self.put_back([rows[int(i)][0] for i in t.selection()]), "main").pack(side="left")
+        Button(row, "Refresh", lambda: self.go("tools_spare")).pack(side="left", padx=px(8) if rows else 0)
+
+        def clear():
+            if messagebox.askyesno("Delete all spare copies?", "Your own documents stay where they are. Only the copies are deleted, and this can't be undone." + ("\n\nNew copies are made while spare copies are on in Settings." if on else ""), icon="warning", default="no"):
+                try:
+                    sp.clear()
+                except OSError as e:
+                    messagebox.showwarning("Spare copies", str(e))
+                self.go("tools_spare")
+        if rows:
+            Button(row, "Delete all copies", clear).pack(side="right")
+
+    def put_back(self, copies, ask=True):
+        copies = list({os.path.normcase(m["path"]): m for m in reversed(copies)}.values())
+        if not copies:
+            return
+        if ask and not messagebox.askyesno("Put these back?", f"{plural(len(copies), 'document')} will be put back as they were when copied. What is there now is kept under another name, so nothing is lost."):
+            return
+        threading.Thread(target=lambda: self.e.events.put(("put-back", self.e.put_back(copies))), daemon=True).start()
+
+    # ---- ransomware alarm
+    attack_window = None
+
+    def alarm(self, a):
+        """Shown even when pop-ups are off: every second counts. More damage updates the same window."""
+        if a is not self.e.attack:
+            return      # already answered
+        if self.attack_window and self.attack_window.winfo_exists():
+            self.attack_window.destroy()
+        files, stopped, loose = a["files"], [h for h in a["held"] if h.paused], [h for h in a["held"] if not h.paused]
+        w = self.attack_window = self.alarm_box("Ransomware alarm", "bad")
+
+        def say(what, size=11, color="ink", gap=0):
+            tk.Label(w, text=what, bg=C["card"], fg=C[color], font=ui.font(size), wraplength=px(540), justify="left").pack(anchor="w", padx=px(24), pady=(px(gap), 0))
+        text(w, "Your documents were being scrambled", 18, C["bad"], True).pack(anchor="w", padx=px(24), pady=(px(20), px(4)))
+        names = ", ".join(dict.fromkeys(h.report.name for h in stopped))
+        if stopped:
+            text(w, f"{names} was paused", 12, bold=True).pack(anchor="w", padx=px(24))
+            say("It wrote at the same time as the damage happened, so it is the most likely cause. That is strong evidence, not proof.", 10, "muted")
+            for h in stopped[:3]:
+                say((h.report.note or h.report.path)[:200], 9, "muted", 4)
+        else:
+            text(w, "No program was paused", 12, C["warn"], True).pack(anchor="w", padx=px(24))
+            say((f"{loose[0].report.name} is the most likely cause, but Windows didn't let us pause it. " if loose else "We couldn't tell which program did it. ") +
+                "Turn off Wi-Fi now. If files keep changing, hold the power button to shut down.", 11)
+            if not loose and a["others"]:
+                say("Known programs that were writing at that moment: " + ", ".join(a["others"]), 9, "muted", 4)
+        say(f"{plural(len(files), 'document')} changed so far: " + ", ".join(os.path.basename(f)[:40] for f in files[:4]) + ("..." if len(files) > 4 else ""), 10, "ink", 10)
+        kept = [m for f in files if (m := self.e.spares.newest(f))]
+        if kept:
+            say(f"There is a spare copy of {len(kept)} of them.", 10, "good", 2)
+        row = tk.Frame(w, bg=C["card"])
+        row.pack(anchor="w", padx=px(24), pady=px(20))
+
+        def close():
+            ok = self.e.end_attack(False)
+            w.destroy()
+            if not ok:
+                messagebox.showwarning("Could not close it", "Windows didn't let us close this program. Restart your PC and run a full scan with your main antivirus.")
+            # look again: more files may have been hit while the window was open
+            copies = [m for f in a["files"] if (m := self.e.spares.newest(f))]
+            if copies and messagebox.askyesno("Put your documents back?", f"There is a spare copy of {plural(len(copies), 'damaged document')}. Put them back now?\n\nWhat is there now is kept under another name. After this, run a full scan with your main antivirus."):
+                self.put_back(copies, False)
+        Button(row, "Close it" if stopped else "Get my files back" if kept else "I understand", close, "danger").pack(side="left")
+        Button(row, "It was me", lambda: (w.destroy(), self.e.end_attack(True))).pack(side="left", padx=px(10))
+        if stopped:
+            say("\"It was me\" lets it continue. Choose that only if you just converted or encrypted these files yourself.", 9, "muted")
+            tk.Frame(w, bg=C["card"], height=px(16)).pack()
+
+        def later():
+            w.destroy()
+            self.notify(None, "Ransomware alarm", (names + " stays paused. Click to decide") if stopped else "Click to see it again", "bad", "attack", urgent=True)
+        w.protocol("WM_DELETE_WINDOW", later)
+        self.alarm_ready(w)
 
     # ---- what it detects
     def page_detect(self):
@@ -921,7 +1014,8 @@ class App:
         g = group("Protection")
         switch(g, "guard", "New file guard", "Checks new and changed programs, scripts, shortcuts, documents, mods and zips in the folders below.", True)
         switch(g, "startup_guard", "Startup guard", "Tells you when something new is set to start with Windows.", True)
-        switch(g, "ransom_guard", "Ransomware alarm", "Warns you when many documents or pictures are scrambled or renamed at once. It can't stop it, so act fast.", True)
+        switch(g, "ransom_guard", "Ransomware alarm", "Notices when many documents are scrambled at once and pauses the unknown program that is most likely doing it.", True)
+        switch(g, "spare_copies", "Spare copies", "Keeps copies of your recent documents, up to 1 GB. Needs the ransomware alarm. Copies of deleted documents stay for 30 days; see Tools > Spare copies.", True)
         switch(g, "wall_guard", "Second wall", "Pauses an unknown program when it starts, checks it, and asks you if it looks dangerous. Your main antivirus stays the first wall.", True)
         switch(g, "first_wall", "Ask my main antivirus too", "New files are also shown to the antivirus on this PC, so you see what both walls think.")
         switch(g, "copy_guard", "Copy guard", "Warns you when a dangerous command is copied, before you paste it. Copied text is never saved, and password managers are skipped.", True)
@@ -1023,7 +1117,13 @@ class App:
                 if self.page == "castle" and self.census_note.winfo_exists():
                     self.census_note.configure(text=f"Counting who lives here: {v[0]} of {v[1]} programs")
             elif kind == "castle":
-                self.castle_done(v)
+                self.castle_done(*v)
+            elif kind == "practice-done":
+                self.notify(None, "Your practice week is over", "See who would have waited at the gate", "accent", "castle", urgent=True)
+            elif kind == "put-back":
+                messagebox.showinfo("Spare copies", (f"{plural(len(v[0]), 'document')} put back." if v[0] else "Nothing was put back.") + ("\n\nProblems:\n" + "\n".join(v[1][:8]) if v[1] else ""))
+                if self.page == "tools_spare":
+                    self.go("tools_spare")
             elif kind == "castle-failed":
                 self.counting = False
                 messagebox.showerror("The gate is not closed", "Counting your programs didn't work, so castle mode stays off.\n\n" + v)
@@ -1135,7 +1235,7 @@ class App:
         if self.cfg["sound"]:
             winsound.MessageBeep(winsound.MB_ICONHAND)
 
-    def alarm_window(self, title, color):
+    def alarm_box(self, title, color):
         w = tk.Toplevel(self.root, bg=C["card"], highlightthickness=3, highlightbackground=C[color])
         w.title(title)
         w.attributes("-topmost", True)
@@ -1159,7 +1259,7 @@ class App:
             return
         if r.stranger:
             return self.stranger_alarm(held)
-        w = self.alarm_window("Second Opinion stopped a program", "bad")
+        w = self.alarm_box("Second Opinion stopped a program", "bad")
         text(w, "This program was paused" if held.paused else "This program looks dangerous", 18, C["bad"], True).pack(anchor="w", padx=px(24), pady=(px(20), px(2)))
         text(w, r.name, 12, bold=True).pack(anchor="w", padx=px(24))
         tk.Label(w, text=(r.note or r.path)[:260], bg=C["card"], fg=C["muted"], font=ui.font(9), wraplength=px(520), justify="left").pack(anchor="w", padx=px(24), pady=(0, px(10)))
@@ -1193,7 +1293,7 @@ class App:
         """Castle mode: not proven dangerous, but not a citizen either."""
         r = held.report
         risky = r.local_level != "low"
-        w = self.alarm_window("A stranger is at the gate", "warn")
+        w = self.alarm_box("A stranger is at the gate", "warn")
         text(w, "A stranger is at the gate", 18, C["warn"], True).pack(anchor="w", padx=px(24), pady=(px(20), px(2)))
         text(w, r.name, 12, bold=True).pack(anchor="w", padx=px(24))
         tk.Label(w, text=(r.note + "\n" if r.note else "") + r.path[:200], bg=C["card"], fg=C["muted"], font=ui.font(9), wraplength=px(540), justify="left").pack(anchor="w", padx=px(24), pady=(0, px(10)))
@@ -1230,6 +1330,8 @@ class App:
     def page_castle(self):
         self.title("Castle", "Only programs you know get in. Everyone else waits at the gate, even if nothing looks wrong with them.")
         on, c = self.cfg["castle"] and self.cfg["wall_guard"] and self.e.castle.ready, self.e.castle
+        week = bool(self.cfg["practice"]) and not on and self.cfg["wall_guard"] and c.ready
+        left = max(0, min(7, math.ceil((self.cfg["practice"] + castle.WEEK - time.time()) / 86400)))
         top = Card(self.area)
         top.pack(fill="x", pady=(px(14), 0))
         side = tk.Frame(top, bg=top["bg"])
@@ -1238,11 +1340,15 @@ class App:
             text(side, "Please wait", 11, C["muted"]).pack()
         elif on:
             Button(side, "Open the gate", self.castle_off).pack()
+        elif week:
+            Button(side, "Close the gate now", self.practice_end, "main", 11).pack()
+            Button(side, "Stop practising", self.practice_off, size=9).pack(pady=(px(6), 0))
         else:
-            Button(side, "Close the gate", self.castle_on, "main", 11).pack()
-        text(top, "Counting your citizens" if self.counting else "The gate is closed" if on else "The gate is open", 15, C["good"] if on else C["ink"], True).pack(anchor="w", padx=px(20), pady=(px(16), px(2)))
+            Button(side, "Try it for a week", self.practice_on, "main", 11).pack()
+            Button(side, "Close the gate now", self.castle_on, size=9).pack(pady=(px(6), 0))
+        text(top, "Counting your citizens" if self.counting else "The gate is closed" if on else ("Practice week is over" if left <= 0 else f"Practice week, day {8 - left} of 7") if week else "The gate is open", 15, C["good"] if on else C["ink"], True).pack(anchor="w", padx=px(20), pady=(px(16), px(2)))
         self.census_note = text(top, "This takes about a minute." if self.counting else f"{plural(len(c.publishers), 'publisher')} and {plural(len(c.files), 'single program')} may come in, plus Windows itself." if on else
-                                "First your current programs are counted. After that, new ones have to ask you.", 10, C["muted"])
+                                self.practice_sum() if week else "Practice first: nothing is stopped, you only see who would have to ask.", 10, C["muted"])
         self.census_note.pack(anchor="w", padx=px(20), pady=(0, px(16)))
         if self.e.held:
             h = Card(self.area)
@@ -1251,6 +1357,8 @@ class App:
             Button(h, "Decide now", lambda: self.e.held and self.held_alarm(self.e.held[0]), "main", 9).pack(side="right", padx=px(20), pady=(px(16), px(10)))
         row = tk.Frame(self.area, bg=C["bg"])
         row.pack(side="bottom", fill="x", pady=(px(12), 0))
+        if week:
+            return self.practice_table(row)
         rows = [(k, v, "Publisher", "Everything it signed") for k, v in sorted(c.publishers.items(), key=lambda x: x[1].lower())]
         rows += [(k, v, "Single program", "Only this exact file") for k, v in sorted(c.files.items(), key=lambda x: x[1].lower())]
         rows += [("work:" + w, w, "Work folder", "Stopped only when dangerous") for w in c.workshops]
@@ -1272,16 +1380,89 @@ class App:
                     c.remove(key)
                 self.go("castle")
 
-        def add():
-            if d := filedialog.askdirectory(title="Folder with your own code"):
-                if castle.bad_workshop(d):
-                    messagebox.showwarning("Not this folder", "Downloads and malware often land here, so it can't be a work folder. Choose the folder of one project.")
-                    return
-                c.set_workshops(c.workshops + [d])
-                self.go("castle")
         Button(row, "Remove selected", remove).pack(side="left")
-        Button(row, "Add work folder", add).pack(side="left", padx=px(8))
+        Button(row, "Add work folder", self.add_workshop).pack(side="left", padx=px(8))
         text(row, "For your own code: new files there only stop when they look dangerous.", 9, C["muted"]).pack(side="left")
+
+    # ---- the practice week
+    def practice_sum(self):
+        n, days = self.e.rehearsal.asks(), max(1, (min(time.time(), self.cfg["practice"] + castle.WEEK) - self.cfg["practice"]) / 86400)
+        return f"The castle would have asked you {plural(n, 'time')}" + (f", about {n / days:.0f} a day" if n and days > 1.5 else "") + ". Nothing was stopped."
+
+    def practice_table(self, row):
+        seen = sorted(self.e.rehearsal.seen.values(), key=lambda x: (x["level"] == "low", -x["last"]))
+        card = Card(self.area)
+        card.pack(fill="both", expand=True, pady=(px(12), 0))
+        if not seen:
+            text(card, "Nobody would have had to ask so far", 13, C["muted"], True).place(relx=.5, rely=.45, anchor="center")
+            text(row, "Use your PC as usual. New programs and scripts will show up here.", 9, C["muted"]).pack(side="left")
+            return
+        t = self.table(card, [("who", "Who would have waited", 210), ("why", "Why", 320), ("n", "Times", 60), ("when", "Last seen", 120)])
+        t.configure(selectmode="extended")
+        t.tag_configure("risky", foreground=C["warn"])
+        for i, x in enumerate(seen):
+            t.insert("", "end", iid=str(i), values=(x["name"], x["why"], x["asks"], ago(x["last"]).capitalize()), tags=("risky",) if x["level"] != "low" else ())
+
+        def picked():
+            return [seen[int(i)] for i in t.selection()]
+
+        def admit():
+            some = [x for x in picked() if x["sha"] and not x["note"].startswith("Command:")]
+            if not some:
+                return messagebox.showinfo("Choose who may come in", "Select one or more programs or scripts first. Commands with warning signs always have to ask.")
+            text_ = "\n".join(x["name"] + ("  (has warning signs)" if x["level"] != "low" else "") for x in some[:10]) + ("\n..." if len(some) > 10 else "")
+            if messagebox.askyesno("Make them citizens?", f"Only these exact files get in. When one changes, it has to ask again.\n\n{text_}\n\nDo you know all of them?"):
+                for x in some:
+                    self.e.castle.admit(x["sha"], x["name"])
+                    self.e.rehearsal.drop(x["id"])
+                self.go("castle")
+
+        def accept():
+            who = {x["publisher"]: publisher_name(x["publisher"]) for x in picked() if x["publisher"] and x["why"].startswith("Its publisher is new")}
+            if not who:
+                return messagebox.showinfo("No new publisher selected", "Select a program whose publisher is new here. Files without a signature have no publisher to accept.")
+            if messagebox.askyesno("Accept these publishers?", "Everything they signed may come in, now and later:\n\n" + "\n".join(who.values())):
+                for subject in who:
+                    self.e.castle.admit_publisher(subject)
+                for x in seen:
+                    if x["publisher"] in who:
+                        self.e.rehearsal.drop(x["id"])
+                self.go("castle")
+
+        def check():
+            if files := [x["path"] for x in picked() if os.path.isfile(x["path"])]:
+                self.start("file", files)
+        Button(row, "Make selected citizens", admit, "main").pack(side="left")
+        Button(row, "Accept their publisher", accept).pack(side="left", padx=px(8))
+        Button(row, "Check selected", check).pack(side="left")
+        Button(row, "Add work folder", self.add_workshop).pack(side="left", padx=px(8))
+
+    def add_workshop(self):
+        if d := filedialog.askdirectory(title="Folder with your own code"):
+            if castle.bad_workshop(d):
+                messagebox.showwarning("Not this folder", "Downloads and malware often land here, so it can't be a work folder. Choose the folder of one project.")
+                return
+            self.e.castle.set_workshops(self.e.castle.workshops + [d])
+            self.go("castle")
+
+    def practice_on(self):
+        if not messagebox.askyesno("Start a practice week?", "Your current programs are counted first, as when you close the gate. If your PC may already be infected, scan it with your main antivirus before you start.\n\nFor 7 days nothing is stopped by the castle. You only see who would have had to ask. The second wall still stops what looks dangerous.\n\nStart?"):
+            return
+        self.counting = True
+        self.e.make_castle(practice=True)
+        self.go("castle")
+
+    def practice_end(self):
+        n = len(self.e.rehearsal.seen)
+        if messagebox.askyesno("Close the gate?", "From now on, every new program waits until you let it in." + (f"\n\n{plural(n, 'program or script', 'programs and scripts')} in the list did not become a citizen and will have to ask." if n else "") + "\n\nContinue?"):
+            self.cfg["practice"] = 0.0
+            self.set("castle", True, True)
+            self.go("castle")
+
+    def practice_off(self):
+        if messagebox.askyesno("Stop practising?", "The gate stays open. Your list of citizens is kept."):
+            self.set("practice", 0.0, True)
+            self.go("castle")
 
     def castle_on(self):
         if not messagebox.askyesno("Close the gate?", "Programs that are on this PC now become citizens, unless they have warning signs. If your PC may already be infected, scan it with your main antivirus first.\n\nFrom then on, every new program waits until you let it in. Continue?"):
@@ -1290,14 +1471,15 @@ class App:
         self.e.make_castle()
         self.go("castle")
 
-    def castle_done(self, refused):
+    def castle_done(self, refused, practice=False):
         self.counting = False
         self.cfg["wall_guard"] = True
-        self.set("castle", True, True)
+        self.cfg["practice"], self.cfg["practice_told"] = time.time() if practice else 0.0, False
+        self.set("castle", not practice, True)
         if refused:
             for r in refused:
                 self.add(r, False, False)
-            messagebox.showinfo("The gate is closed", f"{plural(len(refused), 'program')} on this PC had warning signs and did not become a citizen. See Results.")
+            messagebox.showinfo("Practice has started" if practice else "The gate is closed", f"{plural(len(refused), 'program')} on this PC had warning signs and did not become a citizen. See Results.")
         if self.page == "castle":
             self.go("castle")
 
@@ -1309,7 +1491,7 @@ class App:
     def copy_alarm(self, copied, site, r):
         if getattr(self, "copy_window", None) and self.copy_window.winfo_exists():
             self.copy_window.destroy()
-        w = self.copy_window = self.alarm_window("Don't paste this", "bad")
+        w = self.copy_window = self.alarm_box("Don't paste this", "bad")
         text(w, "Don't paste this command", 18, C["bad"], True).pack(anchor="w", padx=px(24), pady=(px(20), px(2)))
         text(w, ("It was copied from " + readable_site(site) + "." if site else "A dangerous command was just copied."), 11).pack(anchor="w", padx=px(24), pady=(0, px(10)))
         self.reasons(w, r)
@@ -1476,7 +1658,7 @@ class App:
         except OSError as e:
             messagebox.showerror("Could not prepare the add-on", str(e))
             return
-        w = self.alarm_window("Add the web protector", "accent")
+        w = self.alarm_box("Add the web protector", "accent")
         text(w, "Add it to Chrome or Edge", 17, bold=True).pack(anchor="w", padx=px(24), pady=(px(20), px(8)))
         for n, step in enumerate(["Open a new tab and go to chrome://extensions (in Edge: edge://extensions).", "Turn on \"Developer mode\".", "Click \"Load unpacked\".", "Paste the folder path into the \"Folder\" box and choose \"Select Folder\"."], 1):
             text(w, f"{n}.  {step}", 11).pack(anchor="w", padx=px(24), pady=px(3))
@@ -1535,6 +1717,10 @@ class App:
         def look():
             t.destroy()
             self.show()
+            if page == "attack":
+                if self.e.attack:
+                    self.alarm(self.e.attack)
+                return
             if r in self.reports:
                 self.picked = r
             self.go("results" if r in self.reports else "lock" if r else page)

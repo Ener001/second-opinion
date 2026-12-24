@@ -2,6 +2,7 @@
 import base64, hashlib, io, math, os, re, struct, subprocess, zipfile
 from collections import Counter
 from dataclasses import dataclass, field
+from . import archives
 from .unfold import unfold
 
 SCRIPT_EXT = {".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta"}
@@ -284,8 +285,8 @@ def scan_zip(r, data, depth, budget):
         r.text = worst.text
 
 
-def analyze(name, data, depth=0, budget=None):
-    """Analyze bytes. Works without touching the disk."""
+def analyze(name, data, depth=0, budget=None, source=None):
+    """Analyze bytes. source is the file they came from, if there is one."""
     base = re.split(r"[\\/]", name)[-1]
     ext = os.path.splitext(base)[1].lower()
     r = Report(name, hashlib.sha256(data).hexdigest(), "other")
@@ -309,6 +310,8 @@ def analyze(name, data, depth=0, budget=None):
             scan_zip(r, data, depth, budget or [MAX_ZIP_TOTAL, 1000])
         else:
             r.add("deep-zip", 20, "Has zips nested too deeply to check")
+    elif data[:2] != b"MZ" and archives.is_archive(base, data):
+        archives.look(r, data, source, depth, budget or [MAX_ZIP_TOTAL, 1000])
     if data[:2] != b"MZ" and ext not in SCRIPT_EXT:
         look(r, ext, data)
     return r
@@ -358,7 +361,7 @@ def scan_file(path, quick=False):
         while chunk := f.read(1 << 20):
             h.update(chunk)
         size = f.tell()
-    r = analyze(os.path.basename(path), data)
+    r = analyze(os.path.basename(path), data, source=path)
     r.path, r.sha256 = path, h.hexdigest()
     if size > MAX_READ:
         r.add("partial", 10, "Is very large, so only the first 64 MB was checked")

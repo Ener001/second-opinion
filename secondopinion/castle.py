@@ -1,6 +1,6 @@
 """Castle mode: the gate only opens for citizens. A program is a citizen because of what it is (its exact contents or its publisher's valid
 signature), never because of its name or how harmless it looks. Everyone else waits until the user decides."""
-import ctypes, hashlib, json, os, re, threading
+import ctypes, hashlib, json, os, re, threading, time
 from ctypes import wintypes
 from . import scanner, store
 
@@ -171,6 +171,51 @@ class Castle:
             if sha not in self.files and scanner.signature(dll, sha)[0] != "Valid":
                 return dll if which else f"Has an unknown {f} next to it, which uses the name of a part of Windows"
         return ""
+
+
+WEEK = 7 * 86400
+
+
+class Rehearsal:
+    """The practice week: writes down who would have waited at the gate. Nothing is stopped."""
+    def __init__(self, path=None):
+        self.path, self.seen, self.guests, self.lock = path or store.HOME / "practice.json", {}, {}, threading.Lock()
+        try:
+            for x in json.loads(self.path.read_text(encoding="utf-8")):
+                self.seen[x["id"]] = {k: t(x[k]) for k, t in (("id", str), ("name", str), ("path", str), ("sha", str), ("publisher", str), ("why", str), ("note", str), ("level", str), ("asks", int), ("last", float))}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+
+    def note(self, r):
+        """One question the castle would have asked. A changed program of the same name is a new question, but stays one line."""
+        script = r.note.startswith("Opened by")
+        key = os.path.normcase(r.path) + ("|" + r.note if r.note and not script else "")
+        with self.lock:
+            x = self.seen.setdefault(key, {"id": key, "asks": 0})
+            x.update(name=r.name, path=r.path, sha=r.sha256, publisher=r.publisher, why=r.stranger, note=r.note, level=r.local_level, last=time.time())
+            x["asks"] += 1
+            if len(self.seen) > 500:
+                del self.seen[min(self.seen, key=lambda k: self.seen[k]["last"])]
+            self._save()
+
+    def _save(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(list(self.seen.values()), indent=1), encoding="utf-8")
+        tmp.replace(self.path)
+
+    def drop(self, key):
+        with self.lock:
+            self.seen.pop(key, None)
+            self._save()
+
+    def clear(self):
+        with self.lock:
+            self.seen = {}
+            self._save()
+
+    def asks(self):
+        return sum(x["asks"] for x in self.seen.values())
 
 
 def opened(exe, args, cwd=""):
