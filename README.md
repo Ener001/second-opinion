@@ -19,6 +19,11 @@ There is no ready-made installer to download. You can build one (see below), but
 - **AI experts:** two local AI reviewers, plus questions about any result
 - **X-ray:** build date, abilities, packed parts, web addresses and decoded text inside a file
 - **USB guard:** checks new drives and disk images, and warns about new keyboards
+- **Second wall:** your main antivirus checks first, then Second Opinion pauses and checks unknown programs as they start
+- **Castle mode:** only programs you know get in; every new program or script waits until you let it in, whatever its name
+- **Web protector:** a Chrome and Edge add-on that blocks known scam sites and warns about lookalike addresses
+- **Copy guard:** warns when a dangerous command is copied, before you paste it
+- **Internet page:** shows which programs are online, blocks them with the Windows firewall, and has an emergency stop
 - **Antivirus watch:** warns when your main antivirus is switched off, and Second Opinion restarts if another program closes it
 - **VirusTotal:** looks up a file's fingerprint in your browser when you click it
 - **Christmas style:** snow, lights and a winter scene, automatically from 1 December to 6 January
@@ -33,9 +38,11 @@ Trusting a publisher hides mild warnings on programs with its valid signature. D
 Files are never run or uploaded. Settings, history and locked files are kept in `.secondopinion` in your user folder.
 
 ## Limits
-- It warns about files but does not block them from running.
+- The second wall works without a Windows driver, so a program can run for a moment before it is paused. That can be enough for fast malware.
+- The web protector only works in browsers where you add it, and new scam sites can be missing from its list.
+- Blocking programs uses the Windows firewall, which may not work when your antivirus has its own firewall.
 - The ransomware alarm warns after the first files change; it can't stop the attack.
-- It has no known-malware database and has not been tested on real malware.
+- It has no virus list of its own (it asks your main antivirus) and has not been tested on real malware.
 - Programs (.exe) are judged from extracted evidence. Malware signed with a stolen certificate can be missed.
 
 ## Command line
@@ -48,3 +55,6 @@ Files are never run or uploaded. Settings, history and locked files are kept in 
 Tests: `python -m unittest tests/test_all.py tests/test_engine.py tests/test_extras.py tests/test_desktop.py`, `python tests/gaps.py`, `python tests/ai_reviewers.py`, `python -m tests.live_swarm`, `python tests/false_alarms.py`
 
 Build the installer: `python packaging/build.py C:\short\folder` (needs PyInstaller).
+
+## Credits
+The scam list comes from [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) (MIT license).

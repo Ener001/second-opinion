@@ -1,0 +1,254 @@
+[
+ {
+  "kind": "FAKE",
+  "name": "paypalsecurelogin.com",
+  "host": "paypalsecurelogin.com",
+  "spotted": null
+ },
+ {
+  "kind": "FAKE",
+  "name": "secure-paypal-verify.co",
+  "host": "secure-paypal-verify.co",
+  "spotted": "paypal.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "paypalaccountupdates.net",
+  "host": "paypalaccountupdates.net",
+  "spotted": null
+ },
+ {
+  "kind": "FAKE",
+  "name": "paypalsecuritycenter.org",
+  "host": "paypalsecuritycenter.org",
+  "spotted": null
+ },
+ {
+  "kind": "FAKE",
+  "name": "my-paypal-verification.com",
+  "host": "my-paypal-verification.com",
+  "spotted": "paypal.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "paypalloginsecure.net",
+  "host": "paypalloginsecure.net",
+  "spotted": null
+ },
+ {
+  "kind": "FAKE",
+  "name": "paypalaccountreview.com",
+  "host": "paypalaccountreview.com",
+  "spotted": null
+ },
+ {
+  "kind": "FAKE",
+  "name": "paypalsecureverification.co",
+  "host": "paypalsecureverification.co",
+  "spotted": null
+ },
+ {
+  "kind": "FAKE",
+  "name": "paypalidentitycheck.net",
+  "host": "paypalidentitycheck.net",
+  "spotted": null
+ },
+ {
+  "kind": "FAKE",
+  "name": "paypalupdatebilling.com",
+  "host": "paypalupdatebilling.com",
+  "spotted": null
+ },
+ {
+  "kind": "FAKE",
+  "name": "paypalconfirmationpage.org",
+  "host": "paypalconfirmationpage.org",
+  "spotted": null
+ },
+ {
+  "kind": "FAKE",
+  "name": "paypalsettlementcenter.com",
+  "host": "paypalsettlementcenter.com",
+  "spotted": null
+ },
+ {
+  "kind": "FAKE",
+  "name": "goog1e.com",
+  "host": "goog1e.com",
+  "spotted": "google.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "gooogle.com",
+  "host": "gooogle.com",
+  "spotted": "google.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "g00gle.com",
+  "host": "g00gle.com",
+  "spotted": "google.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "micros0ft.com",
+  "host": "micros0ft.com",
+  "spotted": "microsoft.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "rnicrosoft.com",
+  "host": "rnicrosoft.com",
+  "spotted": "microsoft.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "microsofte.com",
+  "host": "microsofte.com",
+  "spotted": "microsoft.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "rnblox.com",
+  "host": "rnblox.com",
+  "spotted": "roblox.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "robiox.com",
+  "host": "robiox.com",
+  "spotted": "roblox.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "rninecraft.com",
+  "host": "rninecraft.com",
+  "spotted": "minecraft.net"
+ },
+ {
+  "kind": "FAKE",
+  "name": "stearncommunity.com",
+  "host": "stearncommunity.com",
+  "spotted": "steamcommunity.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "steancommunity.com",
+  "host": "steancommunity.com",
+  "spotted": "steamcommunity.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "steamccommunity.com",
+  "host": "steamccommunity.com",
+  "spotted": "steamcommunity.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "bloclchain.com",
+  "host": "bloclchain.com",
+  "spotted": "blockchain.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "blockchsn.com",
+  "host": "blockchsn.com",
+  "spotted": null
+ },
+ {
+  "kind": "FAKE",
+  "name": "paypal.com.verify-account.xyz",
+  "host": "paypal.com.verify-account.xyz",
+  "spotted": "paypal.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "accounts.google.com.signin.verification.top",
+  "host": "accounts.google.com.signin.verification.top",
+  "spotted": "google.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "login.microsoftonline.com.account.verify.click",
+  "host": "login.microsoftonline.com.account.verify.click",
+  "spotted": "microsoft.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "paypal.co.uk.secure-login.center",
+  "host": "paypal.co.uk.secure-login.center",
+  "spotted": "paypal.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "youtube.com.account.verify.me",
+  "host": "youtube.com.account.verify.me",
+  "spotted": "youtube.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "netflix.com.billing.account.update.info",
+  "host": "netflix.com.billing.account.update.info",
+  "spotted": "netflix.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "apple.com.verify-id.account.center",
+  "host": "apple.com.verify-id.account.center",
+  "spotted": "apple.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "google.com.signin.verification.account",
+  "host": "google.com.signin.verification.account",
+  "spotted": "google.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "microsoft.com.login.account.verify",
+  "host": "microsoft.com.login.account.verify",
+  "spotted": "microsoft.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "facebook.com.account.security.check",
+  "host": "facebook.com.account.security.check",
+  "spotted": "facebook.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "instagram.com.login.verify.account",
+  "host": "instagram.com.login.verify.account",
+  "spotted": "instagram.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "whatsapp.com.verify.account.security",
+  "host": "whatsapp.com.verify.account.security",
+  "spotted": "whatsapp.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "telegram.com.login.verify.account",
+  "host": "telegram.com.login.verify.account",
+  "spotted": "telegram.org"
+ },
+ {
+  "kind": "FAKE",
+  "name": "spotify.com.account.billing.verify",
+  "host": "spotify.com.account.billing.verify",
+  "spotted": "spotify.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "discord.com.verify.account.login",
+  "host": "discord.com.verify.account.login",
+  "spotted": "discord.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "github.com.account.security.verify",
+  "host": "github.com.account.security.verify",
+  "spotted": "github.com"
+ }
+]

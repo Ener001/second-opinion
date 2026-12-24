@@ -3,6 +3,7 @@ import io, os, sys, tempfile, threading, time, unittest, zipfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tests.test_all import _tmp, make_zip
 from secondopinion import config, engine, extras, scanner, system
+from secondopinion import firstwall; firstwall.ask = lambda *a: None      # samples must not alarm the real antivirus
 LNK = b"L\0\0\0\x01\x14\x02\0\0\0\0\0\xc0\0\0\0\0\0\0F" + b"\0" * 56
 lnk = lambda c: LNK + c.encode("utf-16-le")
 JAR = {"a/B.class": b"java/net/URL java/lang/Runtime exec URLClassLoader"}

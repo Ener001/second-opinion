@@ -36,6 +36,9 @@ class Report:
     note: str = ""
     publisher: str = ""        # full certificate subject, only when the signature is valid
     trusted_by: str = ""       # "file" or "publisher"
+    first: str = ""            # what the main antivirus says: "warned", "quiet" or "" when it was not asked
+
+    stranger: str = ""         # castle mode: why this is not a citizen
 
     def add(self, rule, weight, text):
         if all(f.rule != rule for f in self.findings):

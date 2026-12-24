@@ -3,6 +3,7 @@ import json, os, sys, tempfile, time, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tests.test_all import DROPPER, _tmp
 from secondopinion import config, engine, scanner, store, system
+from secondopinion import firstwall; firstwall.ask = lambda *a: None      # samples must not alarm the real antivirus
 
 
 def drain(e, want, limit=25):

@@ -2,6 +2,7 @@ import os, sys, tempfile, threading, time, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tests.test_all import _tmp
 from secondopinion import config, engine, extras
+from secondopinion import firstwall; firstwall.ask = lambda *a: None      # samples must not alarm the real antivirus
 
 
 class T(unittest.TestCase):

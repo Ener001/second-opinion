@@ -273,3 +273,133 @@ My question: name the two OUT OF SCOPE categories you would most want the user t
 Both deserve a visible "not covered" notice in the What We Detect page, not buried in fine print.
 
 Do you want me to draft the exact warning wording for those two, or move on to prioritizing which PARTIAL categories deserve better coverage?
+
+## Claude
+New job: we add a web protector and a firewall page. Facts I measured on this PC: Chrome and Edge 159. AVG is registered as the active firewall, and the Windows firewall profiles also say enabled, so I don't know if Windows firewall rules still have effect. Everything must stay honest, local and removable.
+
+My plan:
+A. Browser extension (Manifest V3, Chrome and Edge). Downloads public bad-domain lists daily, turns them into declarativeNetRequest rules, shows a plain "blocked" page with "go anyway for this visit". Lookalike check in code: digits for letters, one wrong letter, brand name inside another domain, mixed alphabets in xn-- names. Lookalikes only get a warning, because we can be wrong. No address leaves the PC.
+B. Copy guard in the app, not the extension: when the clipboard changes and its text looks like a command, run our existing paste check and warn before the user pastes. Works for every browser. Respects the Windows flag that password managers set, and never saves clipboard text.
+C. Firewall page: list programs that are online, whether they are signed, warn the first time a new unsigned program goes online. Block one program with a Windows firewall rule via netsh after a Windows admin prompt, with undo. Panic button that blocks all traffic, with undo. After blocking, test that the block really works, because AVG may be in charge.
+
+Attack this. For each of A, B and C give the two most realistic ways malware or a scam site gets around it, and one way it would annoy or mislead a normal user. My question: which single failure would be worst for the user's trust, and how should the app behave then?
+
+## Qwen
+This is a strong plan. Let me attack each piece.
+
+**A. Browser Extension**
+
+Bypass 1: **DNS-over-HTTPS or hardcoded IPs.** A page can fetch `https://142.250.80.46` directly, bypassing domain matching entirely. declarativeNetRequest rules match URLs, not resolved IPs.
+
+Bypass 2: **Shortened or redirected URLs.** A domain that passes the list gets redirected via a 302 to the malicious one. The extension checks the first hop only.
+
+Annoyance: **Lookalike false positives on legitimate CDNs.** `cdn.jsdelivr.net` vs `jsdelivr-cdn.com` — the extension might warn on a site the user visits daily, training them to dismiss warnings reflexively.
+
+**B. Copy Guard**
+
+Bypass 1: **Split paste.** Malware instructs the user to paste two halves of a command separately. Neither half looks dangerous alone; the combination does.
+
+Bypass 2: **Clipboard set by a script, not the user.** A running process sets the clipboard programmatically. The user pastes normally and never consciously "copied" anything suspicious — but the guard fires on every clipboard change regardless of source, which is correct behavior but may confuse users who didn't initiate it.
+
+Annoyance: **Firing on innocuous commands.** Users copy `ipconfig /flushdns` or `winget install` constantly. If the guard runs the full paste check on every clipboard change, it will interrupt modders and freelancers who live in the terminal.
+
+**C. Firewall Page**
+
+Bypass 1: **AVG firewall rules take precedence.** If AVG is the active WFP provider, a Windows firewall block rule may be silently ignored. The user blocks a program, sees "blocked" in the UI, but traffic flows anyway because AVG's filter layer sits above.
+
+Bypass 2: **Program uses a different executable for outbound traffic.** The user blocks `app.exe`, but it spawns `helper.exe` or uses `svchost.exe` for network calls. The block doesn't cover the actual network process.
+
+Annoyance: **Panic button false sense.** Blocking all traffic kills the internet but the UI still shows programs as "online" because the status was cached before the block. User panics, hits the button, and then can't figure out why their browser still loads cached pages.
+
+**Worst failure for user trust:**
+
+C's AVG precedence problem. The user blocks a program, the app says "blocked," but traffic continues. Every other feature can be wrong once; this one tells the user a lie with confidence. The app must verify the block with a live connection test after applying the rule, and if traffic still flows, show: "Your antivirus firewall may be overriding this block. Second Opinion cannot guarantee it took effect."
+
+Do you want me to draft the verification test logic for the firewall block confirmation?
+
+## Claude
+New job: we add a web protector and a firewall page. Facts I measured on this PC: Chrome and Edge 159. AVG is registered as the active firewall, and the Windows firewall profiles also say enabled, so I don't know if Windows firewall rules still have effect. Everything must stay honest, local and removable.
+
+My plan:
+A. Browser extension (Manifest V3, Chrome and Edge). Downloads public bad-domain lists daily, turns them into declarativeNetRequest rules, shows a plain "blocked" page with "go anyway for this visit". Lookalike check in code: digits for letters, one wrong letter, brand name inside another domain, mixed alphabets in xn-- names. Lookalikes only get a warning, because we can be wrong. No address leaves the PC.
+B. Copy guard in the app, not the extension: when the clipboard changes and its text looks like a command, run our existing paste check and warn before the user pastes. Works for every browser. Respects the Windows flag that password managers set, and never saves clipboard text.
+C. Firewall page: list programs that are online, whether they are signed, warn the first time a new unsigned program goes online. Block one program with a Windows firewall rule via netsh after a Windows admin prompt, with undo. Panic button that blocks all traffic, with undo. After blocking, test that the block really works, because AVG may be in charge.
+
+D. "Second wall", the owner's main wish: the main antivirus judges first, then we do. New files are also handed to AVG through Windows' AMSI interface (tested today: AVG answers). A process watcher looks 4 times a second for new processes; an unknown program outside Windows and Program Files is paused, checked by our rules plus AVG, and only continues when it is not high risk. For cmd, powershell, mshta and similar it judges the command line. High risk stays paused until the user picks "Stop it" or "Let it run".
+
+Attack this. For each of A, B, C and D give the two most realistic ways malware or a scam site gets around it, and one way it would annoy or mislead a normal user. My question: which single failure would be worst for the user's trust, and how should the app behave then?
+
+## Qwen
+**A. Browser Extension**
+
+Bypass 1: **302 redirect chains.** The extension checks the initial domain against its list, but a clean domain redirects to a malicious one. declarativeNetRequest only sees the first URL in the chain unless you add redirect observation.
+
+Bypass 2: **Subdomain abuse.** `login.paypa1.com.evil.net` — the real domain is `evil.net`, but the lookalike check may flag `paypa1.com` in the URL and confuse the user about which part matters.
+
+Annoyance: **Daily list download fails silently.** User assumes protection is current; it's three weeks stale because the download failed and nobody noticed.
+
+**B. Copy Guard**
+
+Bypass 1: **Split paste.** Two halves pasted separately; neither triggers alone.
+
+Bypass 2: **Base64-wrapped command.** `powershell -enc SQBFAFgA...` — the clipboard text looks like a harmless flag until decoded. Your paste check decodes it, so this is actually caught. But a user who copies the encoded string, then pastes it into a text editor first, then copies again, may see the guard fire twice or not at all depending on clipboard history timing.
+
+Annoyance: **Fires on every terminal user's normal work.** Modders and devs copy commands constantly. Without a "don't warn me about this command" option, they'll disable it within a day.
+
+**C. Firewall Page**
+
+Bypass 1: **AVG overrides the Windows rule.** AVG's WFP filter layer may sit above yours, so your block rule is present but ignored.
+
+Bypass 2: **Process spawns a helper.** User blocks `app.exe`, but it delegates network calls to `svchost.exe` or a child process.
+
+Annoyance: **Panic button blocks cached pages from still loading.** User hits panic, browser shows cached content, user thinks the button didn't work.
+
+**D. Second Wall**
+
+Bypass 1: **Process injection into an already-running trusted process.** Malware injects into `explorer.exe` or `svchost.exe`. The process watcher sees a trusted process, not a new one. No pause, no check.
+
+Bypass 2: **Slow-write to avoid the pause window.** A script writes its payload across multiple small operations over several seconds. The process starts, gets paused, but the check happens before the full malicious state exists on disk.
+
+Annoyance: **Pausing legitimate unsigned programs.** A mod manager in a user folder, a Python script, a game launcher outside Program Files — all get paused on first run. Users will see a delay every time they update a mod and the launcher re-executes.
+
+**Worst failure for trust:**
+
+D's pause-and-check. If the app pauses a process and then says "not high risk" but the process was actually malicious, the user learns that your green light means nothing. Worse, if the pause takes 2 seconds and the user sees their game or mod launcher freeze briefly every launch, they'll associate Second Opinion with slowness, not safety. The pause must be fast enough to feel instant (<500ms for known-safe patterns) and the verdict must be explainable after the fact.
+
+What's your plan for the "let it run" decision UI — does it block the desktop or show a notification?
+
+## Claude
+The owner wants our second wall to be a castle gate: only citizens get in, enemies never, even in disguise. Today the wall lets unknown programs run unless they look dangerous. I propose to turn it around, as an optional "Castle mode":
+1. Citizens are: programs in Windows and Program Files, exact files (SHA-256) that were already on this PC when castle mode was switched on, and programs whose valid signature is from a publisher the owner already accepted.
+2. Everyone else stays paused at the gate until the owner says yes, even when no check finds anything wrong. Nothing continues by itself after a timeout.
+3. Disguises: a citizen's name with other contents is a stranger, because we compare contents and signature, not names. A valid signature from a NEW publisher still has to ask. Windows' own tools are citizens, but their command lines and the scripts they open are checked: an unknown script opened by powershell, wscript, python or node must ask too.
+Limits I already know: no Windows driver, so a program runs for about 0.2 s before the pause; code injected into a running citizen is not seen.
+Debate me. Where is this plan wrong? Give me: (a) the 5 strongest disguises that still get through this gate, each with a concrete defence we can build in Python without a driver, (b) the 3 ways this will annoy a normal gamer or developer so much that they switch it off, with a fix for each, (c) the one thing you would do differently. Be short and concrete.
+I already found one hole myself: on this PC every program may write into C:\Program Files (x86)\Steam, so "it is in Program Files" proves nothing. I will test whether a normal program can write into a folder instead of trusting its name. Find holes of that quality.
+
+## Qwen
+**(a) Five disguises that still get through**
+
+1. **Path spoofing.** A stranger writes itself into `C:\Program Files\` — your Steam finding proves this works. **Defence:** hash every citizen at startup, re-hash on every gate check. Never trust the path alone.
+
+2. **DLL side-loading into a citizen.** A malicious DLL sits next to a citizen EXE; the citizen loads it as part of itself. **Defence:** at startup, record every DLL each citizen loaded. At the gate, check that the DLL set hasn't changed.
+
+3. **Scheduled task / service citizen.** A task launches a stranger every morning. The task is a citizen, the payload is not. **Defence:** check the target EXE hash of every scheduled task and service at startup, not just the task name.
+
+4. **Python/Node with a poisoned site-packages.** The interpreter is a citizen, but `import requests` loads a trojaned package. **Defence:** hash every `.py`/`.js` in the user's site-packages at startup. Flag changes.
+
+5. **COM hijacking.** A stranger registers itself as a COM object that a citizen calls. **Defence:** at startup, snapshot registered COM classes and their DLL paths. Alert on new or changed registrations.
+
+**(b) Three ways this annoys people, with fixes**
+
+1. **Every game mod update re-triggers the gate** because the EXE hash changed. **Fix:** "trust this folder" option — any new hash from a previously accepted path gets a 10-second auto-approve window with a visible countdown.
+
+2. **Devs run unsigned builds constantly.** **Fix:** "Dev mode" toggle that auto-allows anything under one user-chosen folder, still checks scripts.
+
+3. **Package managers (npm, pip, winget) spawn dozens of processes per install.** **Fix:** batch-approve by parent process — if the owner approved `npm`, its child processes inherit citizen status for that session.
+
+**(c) One thing I would do differently**
+
+Don't hash everything at startup. Hash citizens **lazily on first gate check**, then cache. Hashing all of Program Files on a 2TB drive will take minutes and delay boot. Lazy hashing means the first launch of each program is slightly slower, but every subsequent launch is instant, and the user never waits for a wall scan they didn't ask for.
+
+Your Steam finding changes the trust model fundamentally. Path is metadata, not identity. Have you tested whether `CreateProcess` reports the real path or the resolved path when a symlink is involved?

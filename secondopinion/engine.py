@@ -1,7 +1,7 @@
 """Runs scans and guards in the background and reports through an event queue. No window code here."""
 import collections, itertools, os, queue, re, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
-from . import config, extras, scanner, store, swarm, system, watcher
+from . import castle, clipguard, config, extras, firstwall, netguard, paste, scanner, store, swarm, system, wall, watcher
 
 RISKY = ("medium", "high")
 
@@ -24,7 +24,11 @@ class Engine:
         self.scan = None
         self.ai_lock = threading.Lock()      # one AI review at a time keeps the PC responsive
         self.ai_cache = {}
-        self.guard_stop = self.startup_stop = self.ransom_stop = self.camera_stop = self.usb_stop = self.security_stop = None
+        self.guard_stop = self.startup_stop = self.ransom_stop = self.camera_stop = self.usb_stop = self.security_stop = self.wall_stop = self.copy_stop = self.net_stop = None
+        self.castle = castle.Castle()
+        self.wall = wall.Wall(lambda p: self.check(p, ai=False), lambda: config.LIMITS[self.cfg["sensitivity"]], self._held, castle=lambda: self.castle if self.cfg["castle"] and self.castle.ready else None)
+        self.held_lock = threading.Lock()
+        self.held = []      # programs that wait for the user
         # new files wait in order of danger, and the slow AI has its own line so it can never hold up the fixed rules
         self.waiting, self.for_ai, self.order = queue.PriorityQueue(), queue.Queue(200), itertools.count()
         self.lines, self.lines_lock = collections.Counter(), threading.Lock()
@@ -41,6 +45,8 @@ class Engine:
             for f in scanner.analyze("startup.cmd", item.command.encode("utf-8", "replace")).findings:
                 r.add(f.rule, f.weight, f.text + " (startup command)")
                 r.text = item.command
+        if self.cfg["first_wall"] and not bulk:
+            firstwall.judge_file(r)
         store.apply_trust(r)
         wants = swarm.needs_review(r) and not (bulk and r.kind == "program" and not r.text and r.local_level == "low")
         if ai and self.cfg["ai"] and wants and not cancelled():
@@ -140,10 +146,22 @@ class Engine:
 
     def apply_guards(self):
         """Start, stop or restart the guards so they match the settings."""
-        for stop in (self.guard_stop, self.startup_stop, self.ransom_stop, self.camera_stop, self.usb_stop, self.security_stop):
+        for stop in (self.guard_stop, self.startup_stop, self.ransom_stop, self.camera_stop, self.usb_stop, self.security_stop, self.wall_stop, self.copy_stop, self.net_stop):
             if stop:
                 stop.set()
-        self.guard_stop = self.startup_stop = self.ransom_stop = self.camera_stop = self.usb_stop = self.security_stop = None
+        self.guard_stop = self.startup_stop = self.ransom_stop = self.camera_stop = self.usb_stop = self.security_stop = self.wall_stop = self.copy_stop = self.net_stop = None
+        if self.cfg["wall_guard"]:
+            self.wall_stop = threading.Event()
+            threading.Thread(target=self.wall.run, args=(self.wall_stop,), daemon=True).start()
+            if self.cfg["castle"] and self.castle.ready:
+                threading.Thread(target=self._watch_list, args=(self.wall_stop,), daemon=True).start()
+        if self.cfg["copy_guard"]:
+            self.copy_stop = threading.Event()
+            guard = clipguard.CopyGuard(self.check_text, lambda text, site, r: self._copied(text, site, r), lambda: self.cfg["copy_fine"])
+            threading.Thread(target=guard.run, args=(self.copy_stop,), daemon=True).start()
+        if self.cfg["net_guard"]:
+            self.net_stop = threading.Event()
+            threading.Thread(target=netguard.NetWatch().run, args=(self.net_stop, self._net), daemon=True).start()
         if self.cfg["security_guard"]:
             self.security_stop = threading.Event()
             threading.Thread(target=self._watch_security, args=(self.security_stop,), daemon=True).start()
@@ -163,6 +181,95 @@ class Engine:
         if self.cfg["camera_guard"]:
             self.camera_stop = threading.Event()
             threading.Thread(target=self._watch_camera, args=(self.camera_stop,), daemon=True).start()
+
+    def check_text(self, text):
+        r = paste.check(text, config.LIMITS[self.cfg["sensitivity"]])[0]
+        return firstwall.judge(r, text[:paste.MAX_TEXT].encode("utf-8", "replace")) if self.cfg["first_wall"] else r
+
+    def _held(self, held):
+        r = held.report
+        with self.held_lock:      # ten copies of one stranger are one question
+            for h in self.held:
+                if r.sha256 and h.report.sha256 == r.sha256 and h.report.path == r.path and h.report.note == r.note:
+                    h.more.append(held)
+                    return
+            self.held.append(held)
+        if not r.stranger:
+            config.count(found=1)
+        config.log(self.cfg, "wall", name=r.name, path=r.path, paused=held.paused)
+        self.events.put(("held", held))
+
+    def make_castle(self):
+        """Counts who already lives here, then closes the gate."""
+        def work():
+            try:
+                new = castle.Castle()
+                new.files, new.publishers = {}, {}
+                refused = castle.census(new, lambda p: self.check(p, ai=False), lambda done, total: done % 10 and done != total or self.events.put(("census", (done, total))))
+                self.castle = new
+                self.events.put(("castle", refused))
+            except Exception as e:      # an open gate must never look closed
+                self.events.put(("castle-failed", str(e)))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _watch_list(self, stop):
+        known, n = set(castle.helpers()), 0
+        while not stop.wait(2):
+            if self.castle.forged():
+                config.log(self.cfg, "forged")
+                self.events.put(("forged", None))
+            n += 1
+            if n % 3 == 0:
+                now = castle.helpers()
+                for key in set(now) - known:
+                    self._new_helper(now[key])
+                known = set(now)
+
+    def _new_helper(self, command):
+        path = system.target_of(command)
+        try:
+            if not os.path.isfile(path) or not (why := self.castle.stranger(path)):
+                return
+            r = self.check(path, ai=False)
+        except OSError:
+            return
+        r.note = "Was just set up to be loaded by other programs"
+        r.add("rides-along", 60, "Rides along inside other programs, which malware does to hide")
+        r.add("stranger", 0, why)
+        config.count(found=1)
+        config.log(self.cfg, "file", name=r.name, path=r.path, level=r.level, locked=False)
+        self.events.put(("report", (r, True, False)))
+
+    def answer(self, held, allow, always=""):
+        """The user's decision about a paused program. always: "file" or "publisher" makes it a citizen. Returns False when it could not be stopped."""
+        with self.held_lock:
+            if held in self.held:
+                self.held.remove(held)
+        r = held.report
+        if allow and always == "publisher" and r.publisher:
+            self.castle.admit_publisher(r.publisher)
+        elif allow and always and r.sha256:
+            self.castle.admit(r.sha256, r.name)
+        if allow:
+            self.wall.allow(held)
+        config.log(self.cfg, "wall-answer", name=held.report.name, allowed=allow)
+        return True if allow else held.stop()
+
+    def close_held(self):
+        """Quitting must not let a paused program continue."""
+        for h in list(self.held):
+            self.answer(h, False)
+        for p in list(self.wall.busy.values()):      # a check that never finishes must not leave a program frozen
+            wall.Held(p, None, True).resume()
+
+    def _copied(self, text, site, r):
+        config.count(found=1)
+        config.log(self.cfg, "copied", site=site)      # never the text itself
+        self.events.put(("copied", (text, site, r)))
+
+    def _net(self, event):
+        config.log(self.cfg, "net-" + event[0], path=event[1])
+        self.events.put(("net", event))
 
     def _watch_security(self, stop, interval=20, probe=None, quick=None):
         """Many attacks switch the antivirus off first. The quick check runs every second; the exact one confirms it."""

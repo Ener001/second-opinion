@@ -2,6 +2,7 @@ import os, sys, tempfile, unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tests.test_all import _tmp
 from secondopinion import config, coverage, engine, scanner, store, system
+from secondopinion import firstwall; firstwall.ask = lambda *a: None      # samples must not alarm the real antivirus
 ACME, FAKE = 'CN="Acme, Inc.", O=Acme, C=US', 'CN="Acme, Inc.", O=Someone Else, C=US'
 
 

@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ["SECONDOPINION_HOME"] = tempfile.mkdtemp()
 import tkinter as tk
 from secondopinion import config, engine, gui, scanner, store, system, watcher
+from secondopinion import firstwall; firstwall.ask = lambda *a: None      # samples must not alarm the real antivirus
 t1 = time.perf_counter()
 print(f"loading code: {t1 - t0:.2f}s")
 root = tk.Tk()

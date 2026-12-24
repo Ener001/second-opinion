@@ -1,0 +1,98 @@
+[
+ {
+  "kind": "FAKE",
+  "name": "pаypal.co",
+  "host": "xn--pypal-4ve.co",
+  "spotted": "paypal.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "g00gle.co",
+  "host": "g00gle.co",
+  "spotted": "google.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "youtube.co",
+  "host": "youtube.co",
+  "spotted": "youtube.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "mícrosoft.co",
+  "host": "xn--mcrosoft-c2a.co",
+  "spotted": "microsoft.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "amaz0n.co",
+  "host": "amaz0n.co",
+  "spotted": "amazon.com"
+ },
+ {
+  "kind": "FAKE",
+  "name": "app1e.co",
+  "host": "app1e.co",
+  "spotted": "apple.com"
+ },
+ {
+  "kind": "REAL",
+  "name": "paypay.com",
+  "host": "paypay.com",
+  "spotted": null
+ },
+ {
+  "kind": "REAL",
+  "name": "stitch.com",
+  "host": "stitch.com",
+  "spotted": null
+ },
+ {
+  "kind": "REAL",
+  "name": "switch.com",
+  "host": "switch.com",
+  "spotted": null
+ },
+ {
+  "kind": "REAL",
+  "name": "ledgers.com",
+  "host": "ledgers.com",
+  "spotted": null
+ },
+ {
+  "kind": "REAL",
+  "name": "blockchains.com",
+  "host": "blockchains.com",
+  "spotted": null
+ },
+ {
+  "kind": "REAL",
+  "name": "github.io",
+  "host": "github.io",
+  "spotted": null
+ },
+ {
+  "kind": "REAL",
+  "name": "microsoftstore.com",
+  "host": "microsoftstore.com",
+  "spotted": null
+ },
+ {
+  "kind": "REAL",
+  "name": "minecraft.wiki",
+  "host": "minecraft.wiki",
+  "spotted": null
+ },
+ {
+  "kind": "REAL",
+  "name": "discord.gift",
+  "host": "discord.gift",
+  "spotted": null
+ },
+ {
+  "kind": "REAL",
+  "name": "amazon.dev",
+  "host": "amazon.dev",
+  "spotted": null
+ }
+]

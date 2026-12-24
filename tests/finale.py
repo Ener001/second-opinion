@@ -17,7 +17,8 @@ class Both:
 sys.stdout = Both(sys.stdout, open(ROOT / "finale.log", "w", encoding="utf-8"))
 import psutil
 from secondopinion import config, gui, paste, scanner, system
-round_no = sys.argv[1] if len(sys.argv) > 1 else "8"
+from secondopinion import firstwall; firstwall.ask = lambda *a: None      # samples must not alarm the real antivirus
+round_no = sys.argv[1] if len(sys.argv) > 1 else str(1 + max(int(p.stem[5:]) for p in (ROOT / "qwen_talk").glob("round*.json")))
 base = Path(tempfile.mkdtemp(prefix="so_finale_"))
 guard, usb = base / "guarded", base / "usb"
 guard.mkdir(); usb.mkdir()

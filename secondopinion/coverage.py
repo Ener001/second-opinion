@@ -9,17 +9,23 @@ OTHER = {
     "Files in disguise": ["Pretends to be a document or picture but is a program", "Uses a hidden character to disguise its real file type",
                           "Is a program with an unusual file ending", "Hides risky files inside a zip, or behind a zip password"],
     "Shortcuts, documents, mods and disk images": DESCRIPTIONS + ["Is a web page that tries to make you paste a command into Windows"],
+    "Second wall (when a program starts)": ["Unknown programs outside Windows and Program Files are paused and checked before they go on. Signed ones go on and are checked while they run", "Dangerous commands given to Windows tools such as PowerShell, cmd and mshta", "What your main antivirus says about the same file or command"],
+    "Castle mode (only citizens get in)": ["Every new program and script waits until you let it in, even when nothing looks wrong with it", "Programs are recognised by their exact contents or their publisher's valid signature, not by their name, size, date or folder", "Fake Windows libraries placed next to a real program", "Copies of Windows tools outside the Windows folder", "Program folders that any program may write to, such as Steam's", "Changes that another program makes to the list of citizens while Second Opinion runs"],
+    "Internet": ["Known scam sites, in browsers where you add the web protector", "Addresses that imitate well-known names, such as paypa1.com", "Dangerous commands that a website or program copies for you to paste", "Programs without a signature that go online for the first time", "A blocked program that still goes online, which means another firewall is in charge"],
     "While it runs in the background": ["New USB drives, disk images that get opened, and what is on them", "Files that arrive over Bluetooth, NFC or Nearby Sharing, once they are saved in a watched folder", "Your main antivirus being switched off, which attackers often do first", "New keyboards, because a bad USB stick can pretend to be one", "Something creating very many files at once", "New or changed programs, scripts and zips in the folders you guard", "New programs set to start with Windows",
                                         "Many documents being scrambled or renamed within a minute", "Apps turning on your camera or microphone"],
 }
 LIMITS = [
-    "It can't stop a file from running. It warns you, and can lock away new dangerous files if you turn that on.",
-    "It has no list of known viruses, so it can miss malware that your main antivirus would recognise. Use the VirusTotal button on a result to ask 70+ engines.",
-    "It can't protect you while you browse. A booby-trapped ad or web page can attack your browser without ever saving a file we can check. Keep your browser and Windows up to date.",
+    "The second wall works without a Windows driver. A program can run for a moment, usually under half a second, before it is paused. That can be enough for fast malware.",
+    "It has no virus list of its own. It asks your main antivirus, but Windows doesn't tell us if that check was complete. Use the VirusTotal button on a result to ask 70+ engines.",
+    "The web protector only works in browsers where you add it. New scam sites can be missing from its list, and it can't stop a page that attacks the browser itself. Keep your browser and Windows up to date.",
     "It can't see attacks on programs that listen on the network, such as Remote Desktop, file sharing or a local server. Turn off the ones you don't use and install Windows updates.",
-    "It is not a firewall. It can't watch Wi-Fi, Bluetooth, NFC or network traffic, block a hacker on your network, or stop a DDoS attack. Your router, Windows Firewall and main antivirus do that.",
+    "It has no firewall of its own. It controls the one in Windows, and that may not work when your antivirus has its own firewall. It can't look inside Wi-Fi, Bluetooth, NFC or network traffic, block a hacker on your network, or stop a DDoS attack.",
     "If something sent over Wi-Fi, Bluetooth or NFC is saved in a watched folder, the guard checks it. It can't see a worm that stays in memory or saves itself somewhere else.",
-    "It doesn't open websites or read your email.",
+    "It doesn't read your email.",
+    "It can't see malware that hides inside a program that is already running.",
+    "Castle mode trusts what you trust: malware that you let in yourself, or that an accepted publisher signed, gets in. Programs that were already on this PC become citizens unless they have warning signs.",
+    "Castle mode can't pause programs that run as administrator, and its list isn't guarded while Second Opinion is closed.",
     "It can't be invisible or impossible to close. Malware with administrator rights can close any normal program, including this one and its restart helper.",
     "It can't look inside .rar and .7z files. Unpack them and check what comes out.",
     "It notices a fake USB keyboard only after it is plugged in, so a very fast one can still type something first.",
@@ -46,7 +52,7 @@ def markdown():
     for name, items in sections().items():
         lines += ["", f"## {name}", ""] + [f"- {i}" for i in items]
     lines += ["", "## What it can't do", ""] + [f"- {i}" for i in LIMITS]
-    lines += ["", "## Your privacy", "", "Files are read on your PC and never run or uploaded. The VirusTotal button sends only a file's fingerprint, and only when you click it. The AI runs on your PC too."]
+    lines += ["", "## Your privacy", "", "Files are read on your PC and never run or uploaded. The VirusTotal button sends only a file's fingerprint, and only when you click it. The AI runs on your PC too. Your main antivirus may upload suspicious files to its own maker; that is a setting in that antivirus. The web protector downloads its scam list, and the addresses you visit stay on your PC. Copied text is checked but never saved."]
     return "\n".join(lines) + "\n"
 
 

@@ -14,7 +14,7 @@ def pack(name, script, *extra):
                     "--paths", str(src), "--distpath", str(work / "dist"), "--workpath", str(work / "tmp"), "--specpath", str(work), *extra, str(script)], check=True)
 
 
-pack("Second Opinion", here / "launcher.py", "--onedir", "--hidden-import", "pystray._win32")
+pack("Second Opinion", here / "launcher.py", "--onedir", "--hidden-import", "pystray._win32", "--add-data", f"{src / 'secondopinion' / 'web'};secondopinion/web")
 shutil.make_archive(str(work / "app"), "zip", work / "dist" / "Second Opinion")
 pack("Second Opinion Setup", here / "setup_app.py", "--onefile", "--add-data", f"{work / 'app.zip'};.")
 (src / "dist").mkdir(exist_ok=True)

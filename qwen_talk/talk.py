@@ -11,10 +11,10 @@ msg = (here / "next.txt").read_text(encoding="utf-8").strip()
 h.append({"role": "user", "content": msg})
 sys.stdout.reconfigure(errors="replace")
 print("\n=== CLAUDE ===\n" + msg + "\n\n=== QWEN ===", flush=True)
-req = urllib.request.Request("http://127.0.0.1:11434/api/chat", json.dumps({"model": "huihui_ai/Qwen4-abliterated:35b-a3b-UD-IQ3_S", "messages": h, "stream": True, "think": False,
-    "options": {"temperature": .4, "num_predict": 800}}).encode(), {"Content-Type": "application/json"})
+req = urllib.request.Request("http://127.0.0.1:11434/api/chat", json.dumps({"model": "huihui_ai/Qwen4-abliterated:35b-a3b-UD-IQ3_S", "messages": h[:1] + h[1:][-5:], "stream": True, "think": False,
+    "options": {"temperature": .4, "num_predict": 3500, "num_ctx": 8192}}).encode(), {"Content-Type": "application/json"})
 out = ""
-with urllib.request.urlopen(req, timeout=300) as r:
+with urllib.request.urlopen(req, timeout=900) as r:
     for line in r:
         t = json.loads(line)["message"]["content"]
         out += t

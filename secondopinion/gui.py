@@ -1,15 +1,16 @@
 """The Second Opinion window: Home, Check, Results, Locked away, History and Settings."""
-import ctypes, os, subprocess, threading, time, tkinter as tk, webbrowser, winsound
+import ctypes, os, shutil, subprocess, threading, time, tkinter as tk, webbrowser, winsound
+from concurrent.futures import ThreadPoolExecutor
 from tkinter import filedialog, messagebox, ttk
 from PIL import ImageTk
-from . import config, coverage, desktop, extras, paste, store, swarm, system, watcher, widgets as ui, winter, xray
+from . import castle, clipguard, config, coverage, desktop, extras, firstwall, netguard, paste, store, swarm, system, wall, watcher, widgets as ui, winter, xray
 from .scanner import publisher_name
 from .engine import Engine, RISKY
 from .widgets import C, Button, Card, Choice, Hero, Scroller, Toggle, icon, px, text
 
 G = dict(home="\ue80f", scan="\ue721", results="\ue9d5", lock="\ue72e", history="\ue81c", settings="\ue713", shield="\uea18", power="\ue7e8",
          ai="\ue99a", check="\ue73e", warn="\ue7ba", file="\ue8a5", folder="\ue8b7", usb="\ue88e", run="\ue950", quick="\ue945",
-         tools="\uec7a", deep="\ue9f5", online="\ue774", camera="\ue722", shred="\ue74d", junk="\ueda2", ransom="\ue8d7", back="\ue72b", detect="\ue946", paste="\ue77f", no="\ue711", usb2="\ue88e")
+         tools="\uec7a", deep="\ue9f5", online="\ue774", camera="\ue722", shred="\ue74d", junk="\ueda2", ransom="\ue8d7", back="\ue72b", detect="\ue946", paste="\ue77f", no="\ue711", usb2="\ue88e", web="\ue774", castle="\uea18", panic="\ue83d")
 WORDS = {   # short label, headline, advice, colour
     "high": ("Dangerous", "This file looks dangerous", "Don't open it. Lock it away unless you are certain what it is.", "bad"),
     "medium": ("Be careful", "Be careful with this file", "Only open it if you know who made it and were expecting it.", "warn"),
@@ -17,7 +18,7 @@ WORDS = {   # short label, headline, advice, colour
     "trusted": ("Trusted", "You trust this file", "You marked this exact version as safe. If it changes, it is checked again.", "muted"),
 }
 ORDER = {"high": 0, "medium": 1, "low": 2, "trusted": 3}
-PAGES = [("home", "Home"), ("scan", "Check"), ("paste", "Before you paste"), ("results", "Results"), ("lock", "Locked away"), ("tools", "Tools"), ("history", "History"), ("detect", "What it detects"), ("settings", "Settings")]
+PAGES = [("home", "Home"), ("scan", "Check"), ("paste", "Before you paste"), ("castle", "Castle"), ("web", "Internet"), ("results", "Results"), ("lock", "Locked away"), ("tools", "Tools"), ("history", "History"), ("detect", "What it detects"), ("settings", "Settings")]
 
 
 def tag_of(r):
@@ -39,6 +40,20 @@ def ago(t):
             n = int(s // size)
             return f"{n} {name}{'s' if n > 1 else ''} ago"
     return "just now"
+
+
+def readable_site(host):
+    try:
+        return host.encode("ascii").decode("idna") if "xn--" in host else host
+    except UnicodeError:
+        return host
+
+
+def web_folder():
+    """Copies the browser add-on to the settings folder and returns that folder."""
+    folder = store.HOME / "web-protector"
+    shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web"), folder, dirs_exist_ok=True)
+    return folder
 
 
 def plural(n, word):
@@ -124,7 +139,7 @@ class App:
         self.ai_label = text(side, "", 9, C["muted"])
         self.ai_label.pack(side="bottom", anchor="w", padx=px(20), pady=px(18))
         if ui.SNOWY:
-            self.tree_pic = ImageTk.PhotoImage(winter.tree(px(104)))
+            self.tree_pic = ImageTk.PhotoImage(winter.tree(px(66)))
             tree = tk.Label(side, image=self.tree_pic, bg=C["side"], bd=0)
             tree.pack(side="bottom")
             need = px(620)
@@ -213,7 +228,7 @@ class App:
         elif self.open_risks():
             self.go("results")
         elif not self.cfg["guard"]:
-            for key in ("guard", "startup_guard", "ransom_guard", "camera_guard", "usb_guard", "security_guard", "self_protect"):
+            for key in ("guard", "startup_guard", "ransom_guard", "camera_guard", "usb_guard", "security_guard", "self_protect", "wall_guard", "copy_guard", "net_guard"):
                 self.cfg[key] = True
             self.set("guard", True, True)
             self.go("home")
@@ -416,6 +431,11 @@ class App:
         t.tag_configure("q", foreground=C["accent"], spacing1=px(8))
         t.insert("end", r.name + "\n", "h")
         t.insert("end", os.path.dirname(r.path) + "\n" + (r.note + "\n" if r.note else ""), "dim")
+        if r.first:
+            name = self.antivirus[0] if self.antivirus else "Your antivirus"
+            t.insert("end", "Two walls\n", "h")
+            t.insert("end", f"1.  {name}: " + ("warns about this file" if r.first == "warned" else "no warning") + "\n", "li")
+            t.insert("end", "2.  Second Opinion: " + {"high": "strong warning", "medium": "some warning signs", "low": "no strong warning signs"}[r.level] + "\n", "li")
         if self.tech:
             from .__main__ import describe
             try:
@@ -569,6 +589,17 @@ class App:
                 what = {"flood": "Many files were created at once", "keyboard": "A new keyboard was connected", "usbworm": "A drive had folders replaced by shortcuts",
                         "security": f"{h.get('name', 'Your antivirus')} was switched off", "restarted": "Second Opinion was closed and started again"}[h["kind"]]
                 t.insert("", "end", values=(what, "Alarm", when), tags=("high" if h["kind"] in ("usbworm", "security") else "medium",))
+            elif h["kind"] == "forged":
+                t.insert("", "end", values=("Another program changed the castle's list", "Undone", when), tags=("high",))
+            elif h["kind"] in ("wall", "wall-answer", "copied", "net-new", "net-leak", "firewall"):
+                name = os.path.basename(h.get("path") or "") or h.get("name", "")
+                what, result, tag = {"wall": (f"Second wall stopped {h.get('name', '')}", "Paused" if h.get("paused") else "Alarm", "high"),
+                                     "wall-answer": (f"You decided about {h.get('name', '')}", "Allowed" if h.get("allowed") else "Stopped", "low"),
+                                     "copied": ("A dangerous command was copied" + (f" from {readable_site(h['site'])}" if h.get("site") else ""), "Warned", "high"),
+                                     "net-new": (f"{name} went online for the first time", "No signature", "medium"),
+                                     "net-leak": (f"{name} went online although it is blocked", "Block failed", "high"),
+                                     "firewall": ("Emergency stop" if h.get("what") == "panic" else name, ("Failed" if not h.get("ok") else "Internet cut off" if h.get("on") else "Internet back on"), "low")}[h["kind"]]
+                t.insert("", "end", values=(what, result, when), tags=(tag,))
             else:
                 t.insert("", "end", values=(h["name"], WORDS[h["level"]][0] + (", locked away" if h["locked"] else ""), when), tags=(h["level"],))
 
@@ -614,6 +645,8 @@ class App:
         if not self.paste_text.strip():
             return
         self.pasted, self.marks = paste.check(self.paste_text, config.LIMITS[self.cfg["sensitivity"]])
+        if self.cfg["first_wall"]:
+            firstwall.judge(self.pasted, self.paste_text[:paste.MAX_TEXT].encode("utf-8", "replace"))
         self.mark_paste()
         self.show_paste()
         if self.cfg["ai"]:
@@ -889,6 +922,10 @@ class App:
         switch(g, "guard", "New file guard", "Checks new and changed programs, scripts, shortcuts, documents, mods and zips in the folders below.", True)
         switch(g, "startup_guard", "Startup guard", "Tells you when something new is set to start with Windows.", True)
         switch(g, "ransom_guard", "Ransomware alarm", "Warns you when many documents or pictures are scrambled or renamed at once. It can't stop it, so act fast.", True)
+        switch(g, "wall_guard", "Second wall", "Pauses an unknown program when it starts, checks it, and asks you if it looks dangerous. Your main antivirus stays the first wall.", True)
+        switch(g, "first_wall", "Ask my main antivirus too", "New files are also shown to the antivirus on this PC, so you see what both walls think.")
+        switch(g, "copy_guard", "Copy guard", "Warns you when a dangerous command is copied, before you paste it. Copied text is never saved, and password managers are skipped.", True)
+        switch(g, "net_guard", "Online watch", "Tells you when a program without a signature goes online for the first time.", True)
         switch(g, "camera_guard", "Camera and microphone alert", "Tells you which app turned on your camera or microphone.", True)
         switch(g, "security_guard", "Antivirus watch", "Warns you when your main antivirus is switched off. Attackers often do that first.", True)
         switch(g, "self_protect", "Restart if something closes it", "A small helper starts Second Opinion again if another program closes it. Quit in the tray menu still works.")
@@ -980,6 +1017,29 @@ class App:
                 self.notify(None, f"{v[0]} turned on", os.path.basename(v[1]), "warn", "tools_camera")
             elif kind == "security":
                 self.security_alarm(v)
+            elif kind == "held":
+                self.held_alarm(v)
+            elif kind == "census":
+                if self.page == "castle" and self.census_note.winfo_exists():
+                    self.census_note.configure(text=f"Counting who lives here: {v[0]} of {v[1]} programs")
+            elif kind == "castle":
+                self.castle_done(v)
+            elif kind == "castle-failed":
+                self.counting = False
+                messagebox.showerror("The gate is not closed", "Counting your programs didn't work, so castle mode stays off.\n\n" + v)
+                if self.page == "castle":
+                    self.go("castle")
+            elif kind == "forged":
+                self.notify(None, "Someone changed your castle's list", "The change was undone. Run a full check now.", "bad", "castle", urgent=True)
+            elif kind == "copied":
+                self.copy_alarm(*v)
+            elif kind == "net":
+                self.net_alarm(*v)
+            elif kind == "webpage":
+                if self.page == "web":
+                    self.fill_web(*v)
+            elif kind == "webdone":
+                self.web_done(*v)
             elif kind == "keyboard":
                 self.keyboard_alarm()
             elif kind == "drive":
@@ -1075,6 +1135,364 @@ class App:
         if self.cfg["sound"]:
             winsound.MessageBeep(winsound.MB_ICONHAND)
 
+    def alarm_window(self, title, color):
+        w = tk.Toplevel(self.root, bg=C["card"], highlightthickness=3, highlightbackground=C[color])
+        w.title(title)
+        w.attributes("-topmost", True)
+        w.resizable(False, False)
+        return w
+
+    def alarm_ready(self, w):
+        w.update_idletasks()
+        w.geometry(f"+{(w.winfo_screenwidth() - w.winfo_reqwidth()) // 2}+{(w.winfo_screenheight() - w.winfo_reqheight()) // 3}")
+        if self.cfg["sound"]:
+            winsound.MessageBeep(winsound.MB_ICONHAND)
+
+    def reasons(self, w, r, n=4):
+        for f in sorted((f for f in r.findings if f.weight > 0), key=lambda f: -f.weight)[:n]:
+            tk.Label(w, text="\u2022  " + f.text, bg=C["card"], fg=C["ink"], font=ui.font(11), wraplength=px(520), justify="left").pack(anchor="w", padx=px(24), pady=px(2))
+
+    def held_alarm(self, held):
+        """The second wall. Closing the window keeps the program paused, so nothing dangerous continues by accident."""
+        r = held.report
+        if held not in self.e.held:
+            return
+        if r.stranger:
+            return self.stranger_alarm(held)
+        w = self.alarm_window("Second Opinion stopped a program", "bad")
+        text(w, "This program was paused" if held.paused else "This program looks dangerous", 18, C["bad"], True).pack(anchor="w", padx=px(24), pady=(px(20), px(2)))
+        text(w, r.name, 12, bold=True).pack(anchor="w", padx=px(24))
+        tk.Label(w, text=(r.note or r.path)[:260], bg=C["card"], fg=C["muted"], font=ui.font(9), wraplength=px(520), justify="left").pack(anchor="w", padx=px(24), pady=(0, px(10)))
+        self.reasons(w, r)
+        said = {"warned": "Your main antivirus warns about it too.", "quiet": "Your main antivirus had no warning. It may have run for a moment already."}.get(r.first, "It may have run for a moment already.")
+        if not held.paused:
+            said = "Windows didn't let us pause it, so it is still running."
+        tk.Label(w, text=said, bg=C["card"], fg=C["muted"], font=ui.font(10), wraplength=px(520), justify="left").pack(anchor="w", padx=px(24), pady=(px(10), 0))
+        row = tk.Frame(w, bg=C["card"])
+        row.pack(anchor="w", padx=px(24), pady=px(20))
+
+        def stop():
+            w.destroy()
+            if not self.e.answer(held, False):
+                messagebox.showwarning("Could not stop it", "Windows didn't let us close this program. Restart your PC and run a full scan with your main antivirus.")
+            elif os.path.isfile(r.path) and not wall.protected(r.path):
+                self.add(r, False, False)
+                self.show()
+                self.picked = r
+                self.go("results")
+
+        def later():
+            w.destroy()
+            self.notify(None, "Still paused", r.name + " waits for your answer", "warn", "web", urgent=True)
+        Button(row, "Stop it", stop, "danger").pack(side="left")
+        Button(row, "Let it run", lambda: (w.destroy(), self.e.answer(held, True))).pack(side="left", padx=px(10))
+        w.protocol("WM_DELETE_WINDOW", later)
+        self.alarm_ready(w)
+
+    def stranger_alarm(self, held):
+        """Castle mode: not proven dangerous, but not a citizen either."""
+        r = held.report
+        risky = r.local_level != "low"
+        w = self.alarm_window("A stranger is at the gate", "warn")
+        text(w, "A stranger is at the gate", 18, C["warn"], True).pack(anchor="w", padx=px(24), pady=(px(20), px(2)))
+        text(w, r.name, 12, bold=True).pack(anchor="w", padx=px(24))
+        tk.Label(w, text=(r.note + "\n" if r.note else "") + r.path[:200], bg=C["card"], fg=C["muted"], font=ui.font(9), wraplength=px(540), justify="left").pack(anchor="w", padx=px(24), pady=(0, px(10)))
+        tk.Label(w, text="\u2022  " + r.stranger, bg=C["card"], fg=C["ink"], font=ui.font(11), wraplength=px(540), justify="left").pack(anchor="w", padx=px(24), pady=px(2))
+        self.reasons(w, r, 3)
+        said = "It is paused until you decide." if held.paused else "Windows didn't let us pause it, so it is still running."
+        said += " Only let it in if you started it yourself and know where it came from." if not risky else " It has warning signs. If you didn't start it, turn it away."
+        tk.Label(w, text=said, bg=C["card"], fg=C["muted"], font=ui.font(10), wraplength=px(540), justify="left").pack(anchor="w", padx=px(24), pady=(px(10), 0))
+        row = tk.Frame(w, bg=C["card"])
+        row.pack(anchor="w", padx=px(24), pady=px(20))
+
+        def decide(allow, always=""):
+            w.destroy()
+            if not self.e.answer(held, allow, always) and not allow:
+                messagebox.showwarning("Could not stop it", "Windows didn't let us close this program. Restart your PC and run a full scan with your main antivirus.")
+            if self.page == "castle":
+                self.go("castle")
+
+        def later():
+            w.destroy()
+            self.notify(None, "Waiting at the gate", r.name + " stays paused until you decide", "warn", "castle", urgent=True)
+        Button(row, "Turn away", lambda: decide(False), "main").pack(side="left")
+        Button(row, "Let in once", lambda: decide(True)).pack(side="left", padx=px(10))
+        if r.sha256 and not r.note.startswith("Command:"):
+            Button(row, "Make it a citizen", lambda: decide(True, "file")).pack(side="left")
+            if r.stranger.startswith("Its publisher is new"):
+                Button(w, "Accept everything from " + publisher_name(r.publisher)[:40], lambda: decide(True, "publisher"), size=9).pack(anchor="w", padx=px(24), pady=(0, px(20)))
+        w.protocol("WM_DELETE_WINDOW", later)
+        self.alarm_ready(w)
+
+    # ---- castle
+    counting = False
+
+    def page_castle(self):
+        self.title("Castle", "Only programs you know get in. Everyone else waits at the gate, even if nothing looks wrong with them.")
+        on, c = self.cfg["castle"] and self.cfg["wall_guard"] and self.e.castle.ready, self.e.castle
+        top = Card(self.area)
+        top.pack(fill="x", pady=(px(14), 0))
+        side = tk.Frame(top, bg=top["bg"])
+        side.pack(side="right", padx=px(20), pady=px(18))
+        if self.counting:
+            text(side, "Please wait", 11, C["muted"]).pack()
+        elif on:
+            Button(side, "Open the gate", self.castle_off).pack()
+        else:
+            Button(side, "Close the gate", self.castle_on, "main", 11).pack()
+        text(top, "Counting your citizens" if self.counting else "The gate is closed" if on else "The gate is open", 15, C["good"] if on else C["ink"], True).pack(anchor="w", padx=px(20), pady=(px(16), px(2)))
+        self.census_note = text(top, "This takes about a minute." if self.counting else f"{plural(len(c.publishers), 'publisher')} and {plural(len(c.files), 'single program')} may come in, plus Windows itself." if on else
+                                "First your current programs are counted. After that, new ones have to ask you.", 10, C["muted"])
+        self.census_note.pack(anchor="w", padx=px(20), pady=(0, px(16)))
+        if self.e.held:
+            h = Card(self.area)
+            h.pack(fill="x", pady=(px(12), 0))
+            text(h, f"{plural(len(self.e.held), 'program')} waiting at the gate", 12, C["warn"], True).pack(side="left", padx=px(20), pady=px(12))
+            Button(h, "Decide now", lambda: self.e.held and self.held_alarm(self.e.held[0]), "main", 9).pack(side="right", padx=px(20), pady=(px(16), px(10)))
+        row = tk.Frame(self.area, bg=C["bg"])
+        row.pack(side="bottom", fill="x", pady=(px(12), 0))
+        rows = [(k, v, "Publisher", "Everything it signed") for k, v in sorted(c.publishers.items(), key=lambda x: x[1].lower())]
+        rows += [(k, v, "Single program", "Only this exact file") for k, v in sorted(c.files.items(), key=lambda x: x[1].lower())]
+        rows += [("work:" + w, w, "Work folder", "Stopped only when dangerous") for w in c.workshops]
+        card = Card(self.area)
+        card.pack(fill="both", expand=True, pady=(px(12), 0))
+        if not rows:
+            text(card, "Nobody has been counted yet", 13, C["muted"], True).place(relx=.5, rely=.45, anchor="center")
+            return
+        t = self.table(card, [("who", "Citizen", 330), ("kind", "Kind", 150), ("what", "What gets in", 230)])
+        for i, (_, name, kind, what) in enumerate(rows):
+            t.insert("", "end", iid=str(i), values=(name, kind, what))
+
+        def remove():
+            if s := t.selection():
+                key = rows[int(s[0])][0]
+                if key.startswith("work:"):
+                    c.set_workshops([w for w in c.workshops if w != key[5:]])
+                else:
+                    c.remove(key)
+                self.go("castle")
+
+        def add():
+            if d := filedialog.askdirectory(title="Folder with your own code"):
+                if castle.bad_workshop(d):
+                    messagebox.showwarning("Not this folder", "Downloads and malware often land here, so it can't be a work folder. Choose the folder of one project.")
+                    return
+                c.set_workshops(c.workshops + [d])
+                self.go("castle")
+        Button(row, "Remove selected", remove).pack(side="left")
+        Button(row, "Add work folder", add).pack(side="left", padx=px(8))
+        text(row, "For your own code: new files there only stop when they look dangerous.", 9, C["muted"]).pack(side="left")
+
+    def castle_on(self):
+        if not messagebox.askyesno("Close the gate?", "Programs that are on this PC now become citizens, unless they have warning signs. If your PC may already be infected, scan it with your main antivirus first.\n\nFrom then on, every new program waits until you let it in. Continue?"):
+            return
+        self.counting = True
+        self.e.make_castle()
+        self.go("castle")
+
+    def castle_done(self, refused):
+        self.counting = False
+        self.cfg["wall_guard"] = True
+        self.set("castle", True, True)
+        if refused:
+            for r in refused:
+                self.add(r, False, False)
+            messagebox.showinfo("The gate is closed", f"{plural(len(refused), 'program')} on this PC had warning signs and did not become a citizen. See Results.")
+        if self.page == "castle":
+            self.go("castle")
+
+    def castle_off(self):
+        if messagebox.askyesno("Open the gate?", "Unknown programs can run again. The second wall still stops the ones that look dangerous.\n\nOpen it?"):
+            self.set("castle", False, True)
+            self.go("castle")
+
+    def copy_alarm(self, copied, site, r):
+        if getattr(self, "copy_window", None) and self.copy_window.winfo_exists():
+            self.copy_window.destroy()
+        w = self.copy_window = self.alarm_window("Don't paste this", "bad")
+        text(w, "Don't paste this command", 18, C["bad"], True).pack(anchor="w", padx=px(24), pady=(px(20), px(2)))
+        text(w, ("It was copied from " + readable_site(site) + "." if site else "A dangerous command was just copied."), 11).pack(anchor="w", padx=px(24), pady=(0, px(10)))
+        self.reasons(w, r)
+        text(w, "Real websites don't ask you to paste commands to prove you are human.", 10, C["muted"]).pack(anchor="w", padx=px(24), pady=(px(10), 0))
+        row = tk.Frame(w, bg=C["card"])
+        row.pack(anchor="w", padx=px(24), pady=px(20))
+
+        def clear():
+            w.destroy()
+            try:
+                if self.root.clipboard_get().strip() == copied.strip():      # never wipe something newer
+                    self.root.clipboard_clear()
+                    self.root.clipboard_append("")
+            except tk.TclError:
+                pass
+
+        def why():
+            w.destroy()
+            self.show()
+            self.go("paste")
+            self.paste_box.delete("1.0", "end")
+            self.paste_box.insert("1.0", copied[:paste.MAX_TEXT + 1])
+            self.check_paste()
+
+        def fine():
+            w.destroy()
+            self.set("copy_fine", (self.cfg["copy_fine"] + [clipguard.mark(copied)])[-300:])
+        Button(row, "Clear it", clear, "danger").pack(side="left")
+        Button(row, "See why", why).pack(side="left", padx=px(10))
+        Button(row, "I know this command", fine).pack(side="left")
+        self.alarm_ready(w)
+
+    def net_alarm(self, kind, path):
+        if kind == "leak":
+            messagebox.showwarning("The block doesn't work", f"{os.path.basename(path)} still goes online.\n\nAnother firewall, such as the one in your antivirus, is probably in charge. Block the program there instead.")
+        else:
+            self.notify(None, "New program went online", os.path.basename(path) + " has no signature", "warn", "web")
+        if self.page == "web":
+            self.go("web")
+
+    # ---- internet
+    def page_web(self):
+        self.title("Internet", "Blocks scam sites in your browser and shows which programs go online.")
+        cards = tk.Frame(self.area, bg=C["bg"])
+        cards.pack(fill="x", pady=(px(14), 0))
+        for n in (0, 1):
+            cards.columnconfigure(n, weight=1, uniform="w")
+        a, b = Card(cards), Card(cards)
+        a.grid(row=0, column=0, sticky="nsew", padx=(0, px(6)))
+        b.grid(row=0, column=1, sticky="nsew", padx=(px(6), 0))
+        text(a, "Web protector", 13, bold=True).pack(anchor="w", padx=px(20), pady=(px(16), px(2)))
+        text(a, "A browser add-on that blocks known scam sites and warns about lookalike addresses.", 10, C["muted"], wrap=True).pack(fill="x", padx=px(20))
+        Button(a, "Add to my browser", self.web_setup, "main").pack(anchor="w", padx=px(20), pady=px(16))
+        self.panic_head = text(b, "Emergency stop", 13, bold=True)
+        self.panic_head.pack(anchor="w", padx=px(20), pady=(px(16), px(2)))
+        self.panic_note = text(b, "Think you've been hacked? This cuts off the internet for every program on this PC.", 10, C["muted"], wrap=True)
+        self.panic_note.pack(fill="x", padx=px(20))
+        self.panic_button = Button(b, "Cut off internet", self.panic, "danger")
+        self.panic_button.pack(anchor="w", padx=px(20), pady=px(16))
+        if self.e.held:
+            c = Card(self.area)
+            c.pack(fill="x", pady=(px(12), 0))
+            text(c, f"{plural(len(self.e.held), 'program')} paused", 12, C["warn"], True).pack(side="left", padx=px(20), pady=px(12))
+            Button(c, "Decide now", lambda: self.held_alarm(self.e.held[0]), "main", 9).pack(side="right", padx=px(20))
+        row = tk.Frame(self.area, bg=C["bg"])
+        row.pack(side="bottom", fill="x", pady=(px(12), 0))
+        Button(row, "Check selected", self.web_check, "main").pack(side="left")
+        self.block_button = Button(row, "Block selected", self.web_block)
+        self.block_button.pack(side="left", padx=px(8))
+        Button(row, "Refresh", lambda: self.go("web")).pack(side="left")
+        self.web_status = text(row, "", 9, C["muted"])
+        self.web_status.pack(side="right")
+        card = Card(self.area)
+        card.pack(fill="both", expand=True, pady=(px(12), 0))
+        self.web_table = self.table(card, [("app", "Program", 220), ("who", "Made by", 230), ("n", "Connections", 100), ("state", "Internet", 110)])
+        self.web_table.tag_configure("unsigned", foreground=C["warn"])
+        self.web_table.tag_configure("blocked", foreground=C["bad"])
+        self.web_table.insert("", "end", values=("Looking...", "", "", ""))
+        self.web_table.bind("<<TreeviewSelect>>", lambda _: self.block_label(), add="+")
+        self.web_rows = []
+
+        def load():
+            stopped = netguard.blocked()
+            now, panic = netguard.online(), netguard.panic_on()
+            rows = [(p, len(l), os.path.normcase(p) in stopped) for p, l in now.items()]
+            here = {os.path.normcase(p) for p in now}
+            rows += [(p, 0, True) for p in stopped if p not in here]
+            # the list shows at once, the slower signatures follow
+            self.e.events.put(("webpage", ([(p, None, n, b) for p, n, b in sorted(rows, key=lambda r: (not r[2], -r[1]))], panic)))
+            with ThreadPoolExecutor(2) as pool:
+                names = list(pool.map(lambda r: netguard.signer(r[0]) if os.path.isfile(r[0]) else "", rows))
+            self.e.events.put(("webpage", (sorted(((p, w, n, b) for (p, n, b), w in zip(rows, names)), key=lambda r: (not r[3], bool(r[1]), -r[2])), panic)))
+        threading.Thread(target=load, daemon=True).start()
+
+    def fill_web(self, rows, panic):
+        before, t = self.web_picked(), self.web_table
+        self.web_rows = rows
+        t.delete(*t.get_children())
+        for i, (p, who, n, stop) in enumerate(rows):
+            t.insert("", "end", iid=str(i), values=(os.path.basename(p), "Checking..." if who is None else who or "Unknown, no signature", n, "Blocked" if stop else "Allowed"), tags=("blocked",) if stop else () if who or who is None else ("unsigned",))
+            if before and before[0] == p:
+                t.selection_set(str(i))
+        self.panic_is = panic
+        self.panic_head.configure(text="Internet is cut off" if panic else "Emergency stop", fg=C["bad"] if panic else C["ink"])
+        self.panic_button.relabel("Turn internet back on" if panic else "Cut off internet")
+        self.block_label()
+
+    def web_picked(self):
+        s = self.web_table.selection()
+        return self.web_rows[int(s[0])] if s and self.web_rows else None
+
+    def block_label(self):
+        r = self.web_picked()
+        self.block_button.relabel("Unblock selected" if r and r[3] else "Block selected")
+
+    def web_check(self):
+        if (r := self.web_picked()) and os.path.isfile(r[0]):
+            self.start("file", [r[0]])
+
+    def web_block(self):
+        r = self.web_picked()
+        if not r:
+            return
+        name = os.path.basename(r[0])
+        if not r[3] and wall.protected(r[0]) and "Microsoft" in (r[1] or "Microsoft") and not messagebox.askyesno("Block a part of Windows?", f"{name} belongs to Windows. Blocking it can stop updates or other things from working.\n\nBlock it anyway?"):
+            return
+        try:
+            args = netguard.unblock_args(r[0]) if r[3] else netguard.block_args(r[0])
+        except ValueError:
+            return
+        self.web_status.configure(text="Windows asks for permission...")
+        threading.Thread(target=lambda: self.e.events.put(("webdone", ("block", r[0], not r[3], netguard.as_admin(args)))), daemon=True).start()
+
+    def panic(self):
+        on = not getattr(self, "panic_is", False)
+        if on and not messagebox.askyesno("Cut off the internet?", "Every program on this PC goes offline, including calls and downloads. You can turn it back on here.\n\nCut it off?"):
+            return
+        self.web_status.configure(text="Windows asks for permission...")
+
+        def work():
+            code = netguard.as_admin(netguard.panic_args(on))
+            self.e.events.put(("webdone", ("panic", "", on, code, netguard.internet_works() if on and code == 0 else None)))
+        threading.Thread(target=work, daemon=True).start()
+
+    def web_done(self, what, path, on, code, still=None):
+        if code is None:
+            messagebox.showinfo("Nothing changed", "Windows needs your permission to change the firewall.")
+        elif what == "panic" and (netguard.panic_on() != on):
+            messagebox.showwarning("It didn't work", "Windows didn't change the firewall. To cut off the internet, turn off Wi-Fi or unplug the cable.")
+        elif what == "panic" and still:
+            messagebox.showwarning("The internet still works", "Another firewall, such as the one in your antivirus, is in charge. Turn off Wi-Fi or unplug the cable instead.")
+        elif what == "block" and (os.path.normcase(path) in netguard.blocked()) != on:
+            messagebox.showwarning("It didn't work", "Windows didn't change the firewall.")
+        elif what == "block" and on:
+            self.notify(None, "Blocked", os.path.basename(path) + " can't go online", "good", "web")
+        config.log(self.cfg, "firewall", what=what, path=path, on=on, ok=code == 0)
+        if self.page == "web":
+            self.go("web")
+
+    def web_setup(self):
+        """The browser needs a folder that stays in place, so the add-on is copied next to the settings."""
+        try:
+            folder = web_folder()
+        except OSError as e:
+            messagebox.showerror("Could not prepare the add-on", str(e))
+            return
+        w = self.alarm_window("Add the web protector", "accent")
+        text(w, "Add it to Chrome or Edge", 17, bold=True).pack(anchor="w", padx=px(24), pady=(px(20), px(8)))
+        for n, step in enumerate(["Open a new tab and go to chrome://extensions (in Edge: edge://extensions).", "Turn on \"Developer mode\".", "Click \"Load unpacked\".", "Paste the folder path into the \"Folder\" box and choose \"Select Folder\"."], 1):
+            text(w, f"{n}.  {step}", 11).pack(anchor="w", padx=px(24), pady=px(3))
+        text(w, "Your browser asks to let it see the sites you visit. It needs that to check addresses. They stay on your PC.", 9, C["muted"]).pack(anchor="w", padx=px(24), pady=(px(10), 0))
+        row = tk.Frame(w, bg=C["card"])
+        row.pack(anchor="w", padx=px(24), pady=px(20))
+
+        def copy():
+            self.root.clipboard_clear()
+            self.root.clipboard_append(str(folder))
+            button.relabel("Copied")
+        button = Button(row, "Copy folder path", copy, "main")
+        button.pack(side="left")
+        Button(row, "Done", w.destroy).pack(side="left", padx=px(10))
+        self.alarm_ready(w)
+
     def keyboard_alarm(self):
         """A bad USB stick types commands by pretending to be a keyboard, so this shows even when pop-ups are off."""
         if self.keyboard_window and self.keyboard_window.winfo_exists():
@@ -1140,7 +1558,7 @@ class App:
         self.quit()
 
     def guards_on(self):
-        return any(self.cfg[k] for k in ("guard", "startup_guard", "ransom_guard", "camera_guard", "usb_guard", "security_guard"))
+        return any(self.cfg[k] for k in ("guard", "startup_guard", "ransom_guard", "camera_guard", "usb_guard", "security_guard", "wall_guard", "copy_guard", "net_guard"))
 
     def show(self):
         self.root.deiconify()
@@ -1160,6 +1578,9 @@ class App:
             self.quit()
 
     def quit(self):
+        if self.e.held and not messagebox.askyesno("Quit Second Opinion?", "Some programs are waiting for your answer. Quitting closes them.\n\nQuit anyway?"):
+            return
+        self.e.close_held()
         desktop.closed_by_user()
         self.closed = True
         self.e.cancel()

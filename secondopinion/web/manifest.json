@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Second Opinion web protector",
+  "version": "1.0.0",
+  "description": "Blocks known scam sites and warns about lookalike addresses. Addresses are checked on this PC and never sent anywhere.",
+  "minimum_chrome_version": "120",
+  "permissions": ["declarativeNetRequest", "storage", "unlimitedStorage", "alarms", "webNavigation"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Second Opinion web protector", "default_icon": { "32": "icon32.png", "128": "icon128.png" } },
+  "icons": { "32": "icon32.png", "128": "icon128.png" },
+  "incognito": "split",
+  "web_accessible_resources": [{ "resources": ["stop.html"], "matches": ["http://*/*", "https://*/*"] }]
+}

@@ -32,6 +32,9 @@ PASTE_RULES = [(i, w, d, re.compile(p, re.I)) for i, w, d, p in [
     ("code-fetch", 60, "Downloads code and runs it inside another program",
      r"\b(exec|eval)\s*\([^\n]{0,200}(urlopen|requests\.get|urllib|\bfetch\(|https?\.get|https?://)|(urlopen|requests\.get|urllib|\bfetch\(|https?\.get)[^\n]{0,300}\b(exec|eval|execsync|spawn|os\.system|popen)\b"),
     ("dns-code", 45, "Hides commands inside internet name lookups", r"\b(resolve-dnsname|nslookup)\b[^\n]{0,120}\btxt\b[^\n]{0,160}(\||iex|invoke-expression|\bdo\b)|(iex|invoke-expression|\bfor\s+/f)\b[^\n]{0,120}\b(resolve-dnsname|nslookup)\b"),
+    ("quiet-install", 60, "Silently installs a program from another computer", r"\bmsiexec\b(?=[^\n&|]{0,120}[/-]q)[^\n&|]{0,120}\\\\(?![\w.-]+\.(?:local|lan|corp|internal)\\)[\w-]+(?:\.[\w-]+)+\\"),
+    ("swap-run", 60, "Swaps letters in a hidden text and runs it as code", r"\b(?:gc|get-content|cat|type)\b[^\n|]{0,120}\)?\s*(?:\.replace\(|-c?replace\b)[^\n|]{0,100}\|\s*(?:iex|invoke-expression)\b"),
+    ("setup-tool-run", 45, "Uses a Windows setup tool to run a file from a temporary folder", r"\b(?:msbuild|cmstp|installutil|regasm|regsvcs)(?:\.exe)?\b[^\n&|]{0,100}(?:\\temp\\|%temp%|\$env:temp|\\users\\public\\|\\downloads\\|\\appdata\\local\\temp)"),
     ("remote-style", 60, "Runs code hidden in a web address given to a system tool", r"\bwmic\b[^\n]{0,120}/format:\s*[\"']?(https?:|\\\\)"),
     ("remote-load", 45, "Loads program code straight from the internet", r"\b(unsafeloadfrom|loadfrom|import-module|ipmo|add-type|add-appxpackage)\b[^\n]{0,80}(https?:|\\\\[\w-]+\.)"),
     ("proxy-run", 30, "Starts a program in a roundabout way", r"\bforfiles\b[^\n]{0,160}/c\b[^\n]{0,40}(cmd|powershell|mshta|curl)|\b(pcalua|scriptrunner|syncappvpublishingserver)(\.exe|\.vbs)?\s|\b(explorer|start)(\.exe)?\s[^\n]{0,40}https?://[^\s\"']{1,200}\.(hta|exe|js|vbs|msi|scr|bat|ps1|appinstaller)\b"),
@@ -76,7 +79,7 @@ def unusual_address(text):
 
 
 # the checks that also make sense for whole script files
-FILE_RULES = {"remote-page", "remote-dll", "fetch-run", "fetch-loop", "fetch-then-open", "headless", "code-fetch", "dns-code", "remote-style", "remote-load", "clipboard-run", "remote-share", "share-run", "share-fetch", "odd-fetch", "odd-link", "remote-install", "indirect-run", "proxy-run", "fetch", "clone-run", "package-address", "remote-control", "copy-run", "container-drive", "fetch-program"}
+FILE_RULES = {"quiet-install", "swap-run", "setup-tool-run", "remote-page", "remote-dll", "fetch-run", "fetch-loop", "fetch-then-open", "headless", "code-fetch", "dns-code", "remote-style", "remote-load", "clipboard-run", "remote-share", "share-run", "share-fetch", "odd-fetch", "odd-link", "remote-install", "indirect-run", "proxy-run", "fetch", "clone-run", "package-address", "remote-control", "copy-run", "container-drive", "fetch-program"}
 
 
 def file_findings(text):
