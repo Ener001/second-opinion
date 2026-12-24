@@ -1,7 +1,7 @@
 """Runs scans and guards in the background and reports through an event queue. No window code here."""
 import collections, itertools, os, queue, re, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
-from . import castle, clipguard, config, extras, firstwall, netguard, paste, scanner, shelter, signer, store, swarm, system, wall, watcher
+from . import castle, clipguard, config, desktop, extras, firstwall, netguard, paste, scanner, shelter, signer, store, swarm, system, wall, watcher
 
 RISKY = ("medium", "high")
 
@@ -590,7 +590,7 @@ class Engine:
         while not stop.wait(interval):
             now = set(system.startup_items())
             for item in now - known:
-                if os.path.normcase(item.target) == os.path.normcase(sys.executable):
+                if item.command == desktop.startup_command():
                     continue      # our own "start with Windows" setting
                 self.events.put(("startup", item))
                 if os.path.isfile(item.target):

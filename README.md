@@ -5,6 +5,7 @@ Explains in plain language what a script, program or zip would do. It works next
 1. Install [Python 3.12](https://www.python.org/downloads/) for Windows.
 2. In this folder, run `pip install -r requirements.txt`.
 3. Double-click `Start Second Opinion.bat`.
+4. To start it with your PC, turn on **Settings > Start with Windows**.
 
 The AI part is optional and needs [Ollama](https://ollama.com) with `qwen3.5:9b` (you can pick another model in Settings).
 

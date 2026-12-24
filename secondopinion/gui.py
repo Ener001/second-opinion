@@ -1030,8 +1030,7 @@ class App:
 
         g = group("Background")
         switch(g, "tray", "Keep running when closed", "Closing the window keeps the guards on. Quit from the icon next to the clock.")
-        if desktop.installed():
-            row(g, "Start with Windows", "Starts quietly next to the clock when you sign in.", lambda f: Toggle(f, desktop.autostart(), lambda v: desktop.autostart(v)))
+        row(g, "Start with Windows", "Starts quietly next to the clock when you sign in." + ("" if desktop.installed() else " If you move or delete the app's folder, turn this on again from the new place."), lambda f: Toggle(f, desktop.autostart(), self.start_with_windows))
 
         g = group("Checking")
         row(g, "How strict", "Strict catches more but gives more false alarms.", lambda f: Choice(f, [("relaxed", "Relaxed"), ("balanced", "Balanced"), ("strict", "Strict")], cfg["sensitivity"], lambda v: self.set("sensitivity", v)))
@@ -1074,6 +1073,13 @@ class App:
             text(line, publisher_name(subject), 9).pack(side="left")
         row(g, "Trusted files", f"You trust {plural(n, 'file')}." if n else "You haven't trusted any files.", lambda f: Button(f, "Forget all", forget, size=9))
         tk.Frame(body, bg=C["bg"], height=px(20)).pack()
+
+    def start_with_windows(self, on):
+        if on and len(desktop.startup_command()) > 260:
+            messagebox.showwarning("Folder name too long", "Windows can't start the app from this folder because its path is too long. Move the app's folder somewhere shorter, such as Documents, and turn this on there.")
+            self.root.after(10, lambda: self.go("settings"))
+            return
+        desktop.autostart(on)
 
     def theme(self, name):
         self.set("theme", name)

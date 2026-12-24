@@ -89,15 +89,24 @@ class Tray:
         self.icon.stop()
 
 
-# ---- start with Windows (installed app only)
+# ---- start with Windows
 def installed():
     return bool(getattr(sys, "frozen", False))
+
+
+def startup_command(exe=None):
+    """What Windows runs when you sign in. Without the installer that is Python with start.pyw from our own folder."""
+    if exe or installed():
+        return f'"{exe or sys.executable}" --tray'
+    quiet = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")      # no black window
+    start = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "start.pyw")
+    return f'"{quiet if os.path.isfile(quiet) else sys.executable}" "{start}" --tray'
 
 
 def autostart(value=None, key=RUN_KEY, exe=None):
     """Read the setting, or change it when value is True or False."""
     import winreg
-    command = f'"{exe or sys.executable}" --tray'
+    command = startup_command(exe)
     if value is not None:
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
             if value:
